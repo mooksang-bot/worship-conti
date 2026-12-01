@@ -320,3 +320,5 @@ body.locked .tabs, body.locked .logout { visibility: hidden; }
   border: 2px solid #2f5d50 !important; color-scheme: light;
 }
 #lockform #pw::placeholder, #login::placeholder { color: #8a857a; -webkit-text-fill-color: #8a857a; font-weight: 400; }
+.ocrbox { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: 14px; }
+.ocrmatch { margin-top: 6px; color: var(--warn); }

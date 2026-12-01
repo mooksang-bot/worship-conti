@@ -575,12 +575,54 @@ function openNewSetlist() {
 /* ---------- 새 곡 · 악보 올리기 ---------- */
 function openNewSong() {
   openModal(`<h1>새 곡 · 악보 올리기</h1>
+    <div class="field"><label>① 악보 사진 (여러 장 가능) — 고르면 제목·키를 자동으로 읽어요</label><input type="file" id="ns-files" accept="image/*" multiple></div>
+    <div id="ns-ocr" class="ocrbox" hidden></div>
     <div class="field"><label>곡 제목</label><input id="ns-title" placeholder="예: 주의 이름 높이며"></div>
     <div class="field"><label>키</label><select id="ns-key">${['모름', ...KEY_ORDER].map((k) => `<option>${k}</option>`).join('')}</select></div>
     <div class="field"><label>유튜브 링크 (선택)</label><input id="ns-yt" placeholder="https://youtu.be/..." autocapitalize="off"></div>
     <div class="field"><label>진행 순서 (선택)</label><input id="ns-flow" placeholder="예: Int ~ A A B ~ C C ~ 기도"></div>
-    <div class="field"><label>악보 사진 (여러 장 가능)</label><input type="file" id="ns-files" accept="image/*" multiple></div>
     <div class="row" style="margin-top:16px"><span class="spacer"></span><button class="btn primary" data-act="new-song-save">추가</button></div>`, true);
+  $('#ns-files').addEventListener('change', (e) => { if (e.target.files[0]) autoFill(e.target.files[0]); });
+}
+// 악보 사진 → 제목·키·진행 순서 자동 입력 (OCR). 비어 있는 칸만 채우고, 악보함에 있는 곡이면 알려줌
+let ocrLoading = null;
+const loadOCR = () => ocrLoading || (ocrLoading = new Promise((res, rej) => {
+  if (window.OCR) return res();
+  const sc = document.createElement('script'); sc.src = 'ocr.js'; sc.onload = res; sc.onerror = () => rej(new Error('ocr.js'));
+  document.head.appendChild(sc);
+}));
+const tnorm = (t) => String(t || '').replace(/[^가-힣A-Za-z0-9]/g, '');
+const bigrams = (t) => { t = tnorm(t); const g = new Set(); for (let i = 0; i < t.length - 1; i++) g.add(t.slice(i, i + 2)); return g.size ? g : new Set([t]); };
+function libraryMatch(title) {
+  if (!tnorm(title)) return null;
+  const a = bigrams(title);
+  let best = null;
+  for (const s of songs) {
+    const b = bigrams(s.title);
+    let both = 0; a.forEach((x) => b.has(x) && both++);
+    const v = (2 * both) / (a.size + b.size);
+    if (!best || v > best.v) best = { s, v };
+  }
+  return best && best.v >= 0.4 ? best.s : null;
+}
+async function autoFill(file) {
+  const box = $('#ns-ocr');
+  box.hidden = false; box.innerHTML = '🔍 악보를 읽는 중이에요… (처음 한 번은 10~20초 걸려요)';
+  try {
+    await loadOCR();
+    const r = await OCR.read(file);
+    if (!$('#ns-ocr')) return; // 창이 닫혔으면 그만
+    const match = libraryMatch(r.title);
+    const title = match ? match.title : r.title;
+    const filled = [];
+    if (title && !$('#ns-title').value.trim()) { $('#ns-title').value = title; filled.push(`제목 '${title}'`); }
+    if (r.key && $('#ns-key').value === '모름') { $('#ns-key').value = r.key; filled.push(`키 ${r.key}`); }
+    if (r.flow && !$('#ns-flow').value.trim()) { $('#ns-flow').value = r.flow; filled.push('진행 순서'); }
+    box.innerHTML = `${filled.length ? `✨ 자동으로 채웠어요: <b>${esc(filled.join(' · '))}</b><br><small>글자를 읽어 추정한 거라 틀릴 수 있어요. 확인하고 고쳐 주세요.</small>` : '악보에서 제목·키를 읽지 못했어요. 직접 적어 주세요.'}
+      ${match ? `<div class="ocrmatch">📚 악보함에 이미 있는 곡이에요: <b>${esc(match.title)}</b> (${match.versions.map((v) => esc(v.key || '?')).join(' · ')}) — 같은 키면 새로 올리지 않아도 돼요</div>` : ''}`;
+  } catch {
+    if ($('#ns-ocr')) box.innerHTML = '자동 인식을 쓸 수 없어요 (인터넷 연결 확인). 제목과 키를 직접 적어 주세요.';
+  }
 }
 async function saveNewSong(btn) {
   const title = $('#ns-title').value.trim();
