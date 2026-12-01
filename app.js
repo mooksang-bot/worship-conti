@@ -135,6 +135,7 @@ function deleteSetlist(id) {
    - meta.locks: 출입 열쇠로 잠근 상자들. 맞는 상자를 열면 { role, label, lib, svc:{예배id: 열쇠} } 가 나옴
    - lib.bin(곡·악보함)과 악보 이미지는 lib 열쇠, svc-<id>.bin(그 예배 콘티)은 예배 열쇠로 잠겨 있음 */
 let libKey = null;            // 악보함 열쇠
+let libInfo = {};             // 보관함 이름 · 자동 반영 켜짐 여부
 let svcKeys = {};             // { 예배id: 열쇠 }
 let access = null;            // { role: 'master'|'team', label }
 const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -201,6 +202,7 @@ async function loadTeam() {
   const get = (f) => fetch(f, { cache: 'no-store' }).then((r) => r.arrayBuffer());
   const lib = JSON.parse(new TextDecoder().decode(await decryptWith(libKey, await get('lib.bin'))));
   serviceList = lib.services || [];
+  libInfo = { inboxRepo: lib.inboxRepo, autoOn: !!lib.autoOn };
   let list = [];
   const sids = entry.role === 'master' ? Object.keys(svcKeys) : [entry.sid];
   for (const id of sids) {
@@ -1280,6 +1282,13 @@ function renderAdmin() {
         <a class="btn primary" href="http://localhost:8765/web/#/admin" target="_blank" rel="noopener">🖥 마스터 관리 열기 (마스터 컴퓨터에서만)</a>
         <p class="memo">다른 기기에서는 열리지 않아요. 이 화면에서는 모든 예배 콘티를 보고, 콘티를 써서 '저장하기'로 컴퓨터에 넘길 수 있어요.</p>
       </section>
+      <section class="card" style="padding:16px;margin-top:16px">
+        <h2 style="margin-top:0">☁️ 자동 반영 ${libInfo.autoOn || (access && access.inbox) ? '<span class="badge">켜짐</span>' : '<span class="badge none">꺼짐</span>'}</h2>
+        <p class="sub" style="margin:0 0 8px">켜지면 💾 저장하기 → 1~2분 뒤 팀 사이트에 자동으로 올라가요. GitHub에서 만든 <b>github_pat_…</b> 열쇠를 붙여넣으세요. (집 컴퓨터가 켜져 있어야 해요)</p>
+        <div class="pwrow"><input id="tok-web" type="text" placeholder="github_pat_… 붙여넣기" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <button class="btn primary" data-act="tok-web">켜기</button></div>
+        <p class="memo" id="tokmsg"></p>
+      </section>
       <section class="card" style="padding:16px;margin-top:16px"><h2 style="margin-top:0">예배 · 인도자</h2>
         ${serviceList.map((x) => `<p><b>${esc(svcTitle(x.name))}</b> · ${(x.leaders || []).map((l) => esc(l.name)).join(', ') || '인도자 없음'}</p>`).join('')}
       </section>`;
@@ -1459,6 +1468,19 @@ document.addEventListener('click', async (e) => {
     case 'worship': openWorship(currentSetlist()); break;
     case 'new-song': openNewSong(); break;
     case 'bulk': openBulk(); break;
+    case 'tok-web': {
+      const t = $('#tok-web').value.trim();
+      if (!/^github_pat_[A-Za-z0-9_]{20,}$/.test(t)) return toast('github_pat_ 로 시작하는 열쇠를 붙여넣어 주세요');
+      el.disabled = true; $('#tokmsg').textContent = '보내는 중…';
+      const content = (await blobToDataURL(new Blob([JSON.stringify({ type: 'worship-set-token', token: t })]))).split(',')[1];
+      const r = await fetch(`https://api.github.com/repos/${libInfo.inboxRepo}/contents/inbox/_settoken_${Date.now()}.json`, {
+        method: 'PUT', headers: { Authorization: `Bearer ${t}`, Accept: 'application/vnd.github+json' },
+        body: JSON.stringify({ message: '자동 반영 열쇠', content }) }).catch(() => null);
+      el.disabled = false;
+      if (r && r.ok) { $('#tok-web').value = ''; $('#tokmsg').innerHTML = '✅ 열쇠가 맞아요! 집 컴퓨터가 <b>1~2분 안에</b> 자동 반영을 켜고 팀 사이트를 다시 만들어요. 3분쯤 뒤 이 앱을 닫았다 다시 여세요.'; }
+      else $('#tokmsg').textContent = `❌ 열쇠로 보관함에 올리지 못했어요 (${r ? r.status : '연결 실패'}). 저장소를 worship-conti-inbox 로, 권한을 Contents: Read and write 로 했는지 확인해 주세요.`;
+      break;
+    }
     case 'tok-save': {
       const t = $('#tok').value.trim();
       if (!t) return toast('열쇠를 붙여넣어 주세요');
