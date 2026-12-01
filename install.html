@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>찬양팀 콘티 · 아이콘으로 저장하기</title>
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icons/favicon-32.png">
+<meta name="robots" content="noindex, nofollow">
+<style>
+  :root { --bg:#f6f4ef; --card:#fff; --text:#1d1b16; --muted:#6b665b; --line:#e0dbd0; --accent:#2f5d50; --soft:#dfeae5; --warn:#a4532a; --wsoft:#f6e6dc; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141413; --card:#1e1d1b; --text:#eeebe3; --muted:#a39e92; --line:#34322e; --accent:#8cc3b0; --soft:#23362f; --warn:#e39a70; --wsoft:#3a2a20; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:"Noto Sans KR",system-ui,-apple-system,sans-serif; font-size:17px; line-height:1.6; word-break:keep-all; }
+  .wrap { max-width:640px; margin:0 auto; padding:24px 16px 40px; }
+  .logo { width:72px; height:72px; border-radius:18px; display:block; margin:0 auto 8px; }
+  h1 { text-align:center; font-size:24px; margin:0; }
+  .sub { text-align:center; color:var(--muted); margin:4px 0 20px; }
+  .tabs { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-bottom:14px; }
+  .tabs button { border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:999px; padding:8px 14px; font:inherit; font-size:15px; cursor:pointer; }
+  .tabs button.on { background:var(--accent); border-color:var(--accent); color:var(--card); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  ol { margin:0; padding-left:0; list-style:none; counter-reset:s; }
+  ol li { counter-increment:s; display:flex; gap:12px; padding:12px 0; border-top:1px solid var(--line); }
+  ol li:first-child { border-top:0; }
+  ol li::before { content:counter(s); flex:none; width:30px; height:30px; border-radius:50%; background:var(--accent); color:var(--card); display:flex; align-items:center; justify-content:center; font-weight:700; }
+  .k { display:inline-block; background:var(--soft); color:var(--accent); border-radius:6px; padding:0 6px; font-weight:700; }
+  .tip { background:var(--soft); color:var(--accent); border-radius:10px; padding:10px 12px; font-size:15px; margin-top:12px; }
+  .warn { background:var(--wsoft); color:var(--warn); border-radius:10px; padding:10px 12px; font-size:15px; margin-top:12px; }
+  .go { display:block; text-align:center; background:var(--accent); color:var(--card); text-decoration:none; font-weight:700; border-radius:12px; padding:14px; margin-top:16px; }
+  [hidden] { display:none !important; }
+</style></head>
+<body><div class="wrap">
+  <img class="logo" src="icons/icon-192.png" alt="">
+  <h1>찬양팀 콘티를 아이콘으로 저장하기</h1>
+  <p class="sub">한 번만 해두면 홈 화면 아이콘을 눌러 앱처럼 열려요</p>
+  <div class="tabs">
+    <button data-t="ipad">아이패드</button><button data-t="iphone">아이폰</button><button data-t="android">갤럭시</button><button data-t="pc">PC</button>
+  </div>
+  <div class="card" data-p="ipad"><ol>
+    <li><div><b>Safari(사파리)</b>로 아래 <b>‘찬양팀 콘티 열기’</b>를 누르세요<br><small>크롬·카톡 안에서 열렸다면 사파리로 다시 열어 주세요</small></div></li>
+    <li><div>주소창 오른쪽 위의 <span class="k">공유 □↑</span> 버튼을 누르세요</div></li>
+    <li><div>목록을 내려서 <span class="k">홈 화면에 추가</span>를 누르세요</div></li>
+    <li><div>이름이 <b>‘콘티’</b>로 나와요 → 오른쪽 위 <span class="k">추가</span></div></li>
+    <li><div>홈 화면에 생긴 초록색 <b>♪ 콘티</b> 아이콘을 눌러 여세요</div></li>
+  </ol>
+  <div class="tip">예배 모드는 아이패드를 <b>가로</b>로 두면 악보가 크게 보여요</div></div>
+  <div class="card" data-p="iphone" hidden><ol>
+    <li><div><b>Safari(사파리)</b>로 아래 <b>‘찬양팀 콘티 열기’</b>를 누르세요</div></li>
+    <li><div>화면 아래의 <span class="k">공유 □↑</span> 버튼을 누르세요</div></li>
+    <li><div><span class="k">홈 화면에 추가</span> → <span class="k">추가</span></div></li>
+  </ol></div>
+  <div class="card" data-p="android" hidden><ol>
+    <li><div><b>크롬</b>으로 아래 <b>‘찬양팀 콘티 열기’</b>를 누르세요</div></li>
+    <li><div>오른쪽 위 <span class="k">⋮</span> 를 누르세요</div></li>
+    <li><div><span class="k">홈 화면에 추가</span> 또는 <span class="k">앱 설치</span> → <span class="k">추가</span></div></li>
+  </ol></div>
+  <div class="card" data-p="pc" hidden><ol>
+    <li><div><b>크롬</b>이나 <b>엣지</b>로 아래 <b>‘찬양팀 콘티 열기’</b>를 누르세요</div></li>
+    <li><div>주소창 오른쪽의 <span class="k">설치 ⊕</span> 아이콘을 누르세요 (맥 사파리: 메뉴 <span class="k">파일 → Dock에 추가</span>)</div></li>
+  </ol></div>
+  <div class="warn">아이콘으로 처음 열면 <b>한 번 더 입장</b>해야 해요 (예배 → 팀원/내 이름 → 비밀번호). 그 다음부터는 바로 열려요.</div>
+  <a class="go" href="./">찬양팀 콘티 열기 →</a>
+</div>
+<script>
+  const ua = navigator.userAgent;
+  let t = /iPad|Macintosh/.test(ua) && 'ontouchend' in document ? 'ipad' : /iPhone|iPod/.test(ua) ? 'iphone' : /Android/.test(ua) ? 'android' : 'ipad';
+  if (location.hash.slice(1)) t = location.hash.slice(1);
+  const show = (x) => { document.querySelectorAll('[data-p]').forEach((c) => (c.hidden = c.dataset.p !== x)); document.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === x)); };
+  document.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => show(b.dataset.t)));
+  show(['ipad','iphone','android','pc'].includes(t) ? t : 'ipad');
+</script>
+</body></html>
