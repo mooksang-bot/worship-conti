@@ -341,3 +341,7 @@ body.locked .tabs, body.locked .logout { visibility: hidden; }
 .warn-t { color: var(--warn); } .new-t { color: var(--accent); }
 .svc-custom { border: 2px solid var(--accent); background: var(--surface); border-radius: 8px; padding: 7px 10px; font-size: 15px; min-width: 200px; }
 .writebox select, .field select { min-width: 120px; }
+.steps { margin: 8px 0; padding-left: 20px; font-size: 14px; }
+.steps li { margin: 4px 0; }
+.autolog { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+#tok { flex: 1; min-width: 0; border: 2px solid var(--accent); border-radius: 8px; padding: 7px 10px; background: #fff; color: #000; -webkit-text-fill-color: #000; }

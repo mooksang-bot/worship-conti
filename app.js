@@ -160,7 +160,7 @@ async function tryKey(kek, meta, want) {
       libKey = await importAes(b64(box.lib));
       svcKeys = {};
       for (const [id, k] of Object.entries(box.svc || {})) svcKeys[id] = await importAes(b64(k));
-      access = { role: box.role, label: box.label, name: box.name, login: box.login, people: box.people || [], sids: Object.keys(box.svc || {}) };
+      access = { role: box.role, label: box.label, name: box.name, login: box.login, people: box.people || [], sids: Object.keys(box.svc || {}), inbox: box.inbox || null };
       return true;
     } catch {}
   }
@@ -213,7 +213,14 @@ async function loadTeam() {
     const local = readLocal();
     const map = {};
     list.forEach((x) => (map[slId(x)] = x));
-    Object.entries(local.edited).forEach(([id, x]) => { if (canEditSetlist(x)) map[id] = x; });
+    const sentAt = readJSON('worship.sentAt.v1', {});
+    const built = new Date(String(lib.builtAt || '').replace(' ', 'T')).getTime() || 0;
+    Object.entries(local.edited).forEach(([id, x]) => {
+      // 저장한 뒤 팀 사이트가 다시 만들어졌으면(반영 완료) 이 기기 임시본 대신 팀 사이트 것 사용
+      if (sentAt[id] && map[id] && built > sentAt[id]) { delete local.edited[id]; return; }
+      if (canEditSetlist(x)) map[id] = x;
+    });
+    writeLocal(local);
     local.deleted.forEach((id) => delete map[id]);
     setData(lib.songs.concat(ns), Object.values(map));
   } else setData(lib.songs, list);
@@ -825,11 +832,27 @@ async function saveBulk(btn) {
   const name = `콘티_악보${newSongs.length}곡_${who || '인도자'}_${todayStr()}.json`.replace(/\s+/g, '');
   const file = new File([JSON.stringify(sub)], name, { type: 'application/json' });
   closeModal(); render();
+  if (await uploadInbox(sub)) return toast('✅ 저장했어요. 1~2분 뒤 팀 사이트 악보함에 올라가요');
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: name }); return toast('저장했어요. 마스터가 반영하면 악보함에 들어가요'); } catch (e) { if (e.name === 'AbortError') return toast('저장을 취소했어요. 악보는 이 기기 악보함에 들어 있어요'); }
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
   toast('저장했어요. 내려받은 파일을 카톡으로 마스터에게 보내 주세요');
+}
+
+/* ---------- 저장하기 → 비공개 보관함으로 바로 올리기 (집 컴퓨터가 1~2분 안에 자동 반영) ---------- */
+async function uploadInbox(sub) {
+  if (!(access && access.inbox)) return false;
+  const { repo, token } = access.inbox;
+  const blob = new Blob([JSON.stringify(sub)], { type: 'application/json' });
+  const b64 = (await blobToDataURL(blob)).split(',')[1];
+  const path = `inbox/${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}_${Math.random().toString(36).slice(2, 8)}.json`;
+  const r = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
+    body: JSON.stringify({ message: `저장: ${(sub.from && sub.from.name) || ''} ${(sub.setlist && sub.setlist.date) || ''}`, content: b64 }),
+  }).catch(() => null);
+  return !!(r && r.ok);
 }
 
 /* ---------- 인도자 → 마스터에게 보내기 ---------- */
@@ -842,7 +865,8 @@ function openSend() {
     <div class="field"><label>마스터에게 남길 말 (선택)</label><textarea id="sd-msg" rows="2" placeholder="예: 3번 곡 키를 한 키 올렸어요"></textarea></div>
     <div class="field"><label>${esc(sl.service)} 팀원 비밀번호 바꾸기 요청 (선택 · 영문·숫자 4자 이상)</label><input id="sd-pw" autocapitalize="off" autocorrect="off"></div>
     <div class="row" style="margin-top:14px"><span class="spacer"></span><button class="btn primary" data-act="send-go">💾 저장하기</button></div>
-    <p class="memo">저장하면 <b>콘티 파일</b>이 만들어져요. 마스터가 반영하면 팀원에게 보여요.<br>📱 휴대폰: 공유 창이 열리면 <b>카카오톡</b> → 마스터에게 보내 주세요.<br>💻 컴퓨터: 파일이 내려받아져요. 카톡으로 마스터에게 보내 주세요.</p>`, true);
+    <p class="memo">${access && access.inbox ? '저장하면 <b>바로 올라가고</b>, 1~2분 뒤 팀 사이트에 반영돼요. 어디서 다시 열어도 보여요.'
+      : '저장하면 <b>콘티 파일</b>이 만들어져요. 마스터가 반영하면 팀원에게 보여요.<br>📱 휴대폰: 공유 창이 열리면 <b>카카오톡</b> → 마스터에게 보내 주세요.<br>💻 컴퓨터: 파일이 내려받아져요. 카톡으로 마스터에게 보내 주세요.'}</p>`, true);
 }
 async function sendGo(btn) {
   const sl = structuredClone(currentSetlist());
@@ -867,8 +891,10 @@ async function sendGo(btn) {
   const done = (how) => {
     const sent = readJSON(SENT_KEY, {});
     sent[slId(sl)] = new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    const at = readJSON('worship.sentAt.v1', {}); at[slId(sl)] = Date.now(); writeJSON('worship.sentAt.v1', at);
     writeJSON(SENT_KEY, sent); if (readJSON(CUR_KEY, '') === slId(sl)) setCurDraft(''); closeModal(); render(); toast(how);
   };
+  if (await uploadInbox(sub)) return done('✅ 저장했어요. 1~2분 뒤 팀 사이트에 올라가요 (어디서 열어도 보여요)');
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: name }); return done('저장했어요. 마스터가 반영하면 팀 사이트에 올라가요'); }
     catch (e) { if (e.name === 'AbortError') { btn.disabled = false; btn.textContent = '💾 저장하기'; return; } }
@@ -1260,6 +1286,10 @@ function renderAdmin() {
   }
   if (!(canEdit() && serverSave)) return `<p class="empty">관리 메뉴는 인도자 컴퓨터에서만 쓸 수 있어요.<br><small>"인도자 화면 열기"로 열어 주세요.</small></p>`;
   return `<h1>마스터 관리</h1><p class="sub">마스터만 보이는 메뉴예요 · 바꾼 내용은 [저장하고 반영]을 눌러야 팀 사이트에 적용돼요</p>
+    <section class="card" style="padding:16px;margin-bottom:16px" id="auto-sec">
+      <h2 style="margin-top:0">☁️ 자동 반영 <small class="sub">(저장하기 → 1~2분 뒤 팀 사이트)</small></h2>
+      <div id="auto-box"><p class="sub">확인 중…</p></div>
+    </section>
     <section class="card inbox" style="padding:16px;margin-bottom:16px">
       <h2 style="margin-top:0">📥 받은 콘티 <small class="sub">(인도자가 저장해서 카톡으로 보낸 것)</small></h2>
       <p class="sub" style="margin:0 0 8px">카톡에서 파일을 <b>받기(저장)</b>만 하세요. 파일을 열 필요 없어요. 다운로드·바탕화면·문서 폴더에 있으면 여기 자동으로 떠요.</p>
@@ -1305,8 +1335,36 @@ async function loadInbox() {
       <button class="btn primary" data-act="inbox-open" data-i="${i}">미리보기 · 반영</button></div>`;
   }).join('') : '<p class="sub" style="margin:0">새로 받은 콘티가 없어요</p>';
 }
+const INBOX_TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new';
+async function loadAuto() {
+  const box = $('#auto-box');
+  if (!box) return;
+  const a = await fetch('/api/auto', { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+  if (!a) { box.innerHTML = '<p class="sub">상태를 불러오지 못했어요</p>'; return; }
+  const log = (a.log || []).map((x) => `<li>${esc(x.time)} · ${esc(x.from || '')} ${x.ok ? '✅' : '❌'} ${esc(x.result)}</li>`).join('');
+  box.innerHTML = a.token
+    ? `<p style="margin:0">✅ <b>켜져 있어요.</b> 이 컴퓨터가 <b>1분마다</b> 보관함을 확인해서 자동으로 반영해요. ${a.lastCheck ? `(마지막 확인 ${esc(a.lastCheck)})` : ''}</p>
+       ${a.error ? `<p class="memo" style="color:var(--warn)">⚠ ${esc(a.error)}</p>` : ''}
+       <div class="row" style="margin-top:8px"><button class="btn small" data-act="auto-check">지금 확인</button>
+         <details><summary class="sub" style="cursor:pointer">열쇠 바꾸기</summary>${tokenForm()}</details></div>
+       ${log ? `<p class="sub" style="margin:10px 0 2px">최근 자동 반영</p><ul class="autolog">${log}</ul>` : ''}`
+    : `<p style="margin:0">아직 꺼져 있어요. 처음 한 번 <b>'올리기 전용 열쇠'</b>를 만들어 붙여넣으면 켜져요.</p>
+       <ol class="steps">
+         <li><a href="${INBOX_TOKEN_URL}" target="_blank" rel="noopener"><b>GitHub 열쇠 만들기 페이지 열기 ↗</b></a> (mooksang-bot 계정으로 로그인)</li>
+         <li><b>Token name</b>: <code>찬양팀 콘티 저장</code> · <b>Expiration</b>: 가장 긴 기간(1년)</li>
+         <li><b>Repository access</b> → <b>Only select repositories</b> → <code>${esc(a.repo)}</code> 하나만 선택</li>
+         <li><b>Permissions</b> → Repository permissions → <b>Contents</b> → <b>Read and write</b></li>
+         <li>맨 아래 <b>Generate token</b> → 나온 <code>github_pat_…</code> 를 복사</li>
+         <li>아래 칸에 붙여넣고 <b>저장</b></li>
+       </ol>${tokenForm()}`;
+}
+function tokenForm() {
+  return `<div class="pwrow" style="margin-top:8px"><input id="tok" type="text" placeholder="github_pat_… 붙여넣기" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="btn primary" data-act="tok-save">저장</button></div>`;
+}
 async function loadSvcAdmin() {
   loadInbox();
+  loadAuto();
   adminSvc = await fetch('/api/services', { cache: 'no-store' }).then((r) => r.json()).catch(() => []);
   const cur = await fetch('/api/password', { cache: 'no-store' }).then((r) => r.text()).catch(() => '');
   if ($('#curpw')) $('#curpw').textContent = cur || '(없음)';
@@ -1401,6 +1459,15 @@ document.addEventListener('click', async (e) => {
     case 'worship': openWorship(currentSetlist()); break;
     case 'new-song': openNewSong(); break;
     case 'bulk': openBulk(); break;
+    case 'tok-save': {
+      const t = $('#tok').value.trim();
+      if (!t) return toast('열쇠를 붙여넣어 주세요');
+      const r = await adminCall('/api/inbox-token', { token: t }, el);
+      toast(r.ok ? '✅ ' + r.text : '❌ ' + r.text);
+      if (r.ok) loadAuto();
+      break;
+    }
+    case 'auto-check': { const r = await adminCall('/api/check-inbox', {}, el); toast(r.text); loadAuto(); load().then(loadInbox); break; }
     case 'bk-save': saveBulk(el); break;
     case 'wb-start': {
       const date = $('#wb-date').value;
