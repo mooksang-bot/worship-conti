@@ -322,3 +322,9 @@ body.locked .tabs, body.locked .logout { visibility: hidden; }
 #lockform #pw::placeholder, #login::placeholder { color: #8a857a; -webkit-text-fill-color: #8a857a; font-weight: 400; }
 .ocrbox { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: 14px; }
 .ocrmatch { margin-top: 6px; color: var(--warn); }
+.scoresearch { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; margin-top: 10px; }
+.scoresearch span { font-size: 13px; color: var(--muted); width: 100%; text-align: center; }
+.scoresearch.small { justify-content: flex-start; margin-top: 4px; }
+.scoresearch.small span { width: auto; }
+#worship .scoresearch .btn { background: #fff; color: #222; }
+#worship .scoresearch span { color: #ccc; }

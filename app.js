@@ -401,6 +401,18 @@ function ytId(url) {
   const m = String(url || '').match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/);
   return m ? m[1] : null;
 }
+// 악보가 없을 때: 인터넷에서 악보 찾기 (곡 제목 + 키 + '악보')
+function scoreSearch(title, key, small) {
+  const t = String(title || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
+  const q = encodeURIComponent(`${t} 악보${key ? ` ${key}키` : ''}`);
+  const q2 = encodeURIComponent(`${t} 악보 코드`);
+  return `<div class="scoresearch${small ? ' small' : ''}">
+    <span>🔎 인터넷에서 악보 찾기</span>
+    <a class="btn small" href="https://search.naver.com/search.naver?where=image&query=${q}" target="_blank" rel="noopener">네이버 이미지</a>
+    <a class="btn small" href="https://www.google.com/search?tbm=isch&q=${q}" target="_blank" rel="noopener">구글 이미지</a>
+    <a class="btn small" href="https://search.naver.com/search.naver?query=${q2}" target="_blank" rel="noopener">네이버 검색</a>
+  </div>`;
+}
 function keyBadge(k) { return k ? `<span class="badge">${esc(k)}</span>` : `<span class="badge none">키 ?</span>`; }
 
 function toast(msg) {
@@ -462,7 +474,7 @@ function openSong(songId, key) {
       ${ytId(s.youtube) ? `<button class="btn yt" data-act="yt" data-id="${s.id}">▶ 유튜브</button>` : ''}
     </div>
     ${v.files.length ? `<div class="scores">${v.files.map((f) => `<img data-src="${esc(f)}" alt="${esc(s.title)} 악보">`).join('')}</div>`
-      : `<div class="noscore">아직 악보 파일이 없어요</div>`}`);
+      : `<div class="noscore">아직 악보 파일이 없어요${scoreSearch(s.title, v.key)}${canEdit() ? '<p class="sub" style="margin:8px 0 0;font-size:13px">찾은 악보를 사진으로 저장한 뒤 <b>악보함 → ＋ 새 곡 · 악보 올리기</b>로 올려 주세요</p>' : ''}</div>`}`);
 }
 
 /* ---------- 인도자: 작성 중인 콘티 (미완성) ----------
@@ -753,7 +765,7 @@ function openWorship(sl) {
     </div>
     <div class="w-stage">${pages.map((pg, k) => `<div class="w-page" data-k="${k}" hidden>${pg.file
         ? `<img data-watch="1" data-src="${esc(pg.file)}" alt="${esc(pg.title)} 악보">`
-        : `<div class="w-noscore"><div class="t">${esc(pg.title)}</div><div class="k">${esc(pg.key || '')}</div><div class="f">${esc(pg.flow || '악보 없음')}</div></div>`}</div>`).join('')}</div>
+        : `<div class="w-noscore"><div class="t">${esc(pg.title)}</div><div class="k">${esc(pg.key || '')}</div><div class="f">${esc(pg.flow || '악보 없음')}</div>${scoreSearch(pg.title, pg.key)}</div>`}</div>`).join('')}</div>
     <div class="w-next"></div>`;
   document.body.appendChild(el);
   document.body.style.overflow = 'hidden';
@@ -803,6 +815,7 @@ function showPage(k) {
     ? (nextSong ? `다음 ${pg.link ? '(이어서) ' : ''}▶ ${nextSong}` : '마지막 곡') : `다음 쪽 ▶`;
 }
 function onWorshipClick(e) {
+  if (e.target.closest('a')) return; // 악보 찾기 링크는 그대로 열기
   const b = e.target.closest('[data-w]');
   if (b) {
     if (b.dataset.w === 'close') closeWorship();
@@ -966,10 +979,10 @@ function renderSetlist(id) {
         ${warnHtml}
         ${flow ? `<div class="flow">${esc(flow)}</div>` : ''}
         ${it.note ? `<div class="memo">📝 ${esc(it.note)}</div>` : ''}
-        ${keyChanged ? `<div class="memo">※ ${esc(it.key)} 키 악보가 없어 ${esc(v.key)} 악보를 보여줘요</div>` : ''}
+        ${keyChanged ? `<div class="memo">※ ${esc(it.key)} 키 악보가 없어 ${esc(v.key)} 악보를 보여줘요</div>${scoreSearch(s.title, it.key, true)}` : ''}
         ${editRow}
         ${files.length ? `<div class="scores">${files.map((f) => `<img loading="lazy" data-src="${esc(f)}" alt="${esc(s.title)} 악보">`).join('')}</div>`
-          : `<div class="noscore">아직 악보 파일이 없어요</div>`}
+          : `<div class="noscore">아직 악보 파일이 없어요${scoreSearch(s.title, it.key || v.key)}</div>`}
         <div class="row song-actions">
           ${ytId(it.youtube || s.youtube) ? `<button class="btn yt" data-act="yt" data-id="${s.id}" data-url="${esc(it.youtube || '')}">▶ 유튜브로 듣기</button>` : `<span class="sub" style="margin:0;font-size:13px">유튜브 링크 없음</span>`}
         </div>
