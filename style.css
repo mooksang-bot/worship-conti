@@ -328,3 +328,14 @@ body.locked .tabs, body.locked .logout { visibility: hidden; }
 .scoresearch.small span { width: auto; }
 #worship .scoresearch .btn { background: #fff; color: #222; }
 #worship .scoresearch span { color: #ccc; }
+/* 여러 악보 한꺼번에 */
+.bk-row { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.bk-row:first-child { border-top: 0; }
+.bk-row img { width: 86px; height: 110px; object-fit: cover; object-position: top; border-radius: 6px; background: #fff; border: 1px solid var(--line); flex: none; }
+.bk-row.skip { opacity: .5; }
+.bk-fields { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.bk-fields .row { flex-wrap: nowrap; }
+.bk-fields input, .bk-fields select { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 8px; min-width: 0; }
+.bk-title { flex: 1; font-weight: 700; }
+.bk-note { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; font-size: 13px; }
+.warn-t { color: var(--warn); } .new-t { color: var(--accent); }

@@ -668,6 +668,146 @@ async function saveNewSong(btn) {
   if (id) openSong(id);
 }
 
+/* ---------- 여러 악보 한꺼번에 올리기 ----------
+   사진첩에서 여러 장 선택 → 한 장씩 자동 인식(제목·키·진행) → 확인·수정 → 저장
+   같은 제목·같은 키는 한 곡의 여러 쪽으로 묶음. 악보함에 같은 키 악보가 이미 있으면 건너뜀 */
+let bulk = [];
+function openBulk() {
+  bulk = [];
+  openModal(`<h1>📚 여러 악보 한꺼번에 올리기</h1>
+    <p class="sub" style="margin:0 0 8px">사진첩에서 악보를 <b>여러 장 골라</b> 주세요. 한 장씩 제목과 키를 자동으로 읽어요.</p>
+    <input type="file" id="bk-files" accept="image/*" multiple>
+    <div id="bk-progress" class="ocrbox" hidden></div>
+    <div id="bk-list"></div>
+    <div id="bk-actions" class="row" style="margin-top:14px" hidden>
+      <span class="sub" id="bk-sum" style="margin:0"></span><span class="spacer"></span>
+      <button class="btn primary" data-act="bk-save">${MODE === 'team' ? '💾 저장하기' : '저장하고 팀 사이트에 반영'}</button>
+    </div>`);
+  $('#bk-files').addEventListener('change', (e) => startBulk([...e.target.files]));
+}
+const KEY_OPTS = ['모름', ...KEY_ORDER];
+function bulkRow(r, i) {
+  const st = r.state === 'wait' ? '<span class="sub">대기 중</span>'
+    : r.state === 'read' ? '<span class="sub">🔍 읽는 중…</span>' : bulkNote(r);
+  return `<div class="bk-row ${r.skip ? 'skip' : ''}" data-i="${i}">
+    <img src="${r.url}" alt="">
+    <div class="bk-fields">
+      <div class="row"><input class="bk-title" placeholder="곡 제목" value="${esc(r.title || '')}" ${r.state !== 'done' ? 'disabled' : ''}>
+        <select class="bk-key" ${r.state !== 'done' ? 'disabled' : ''}>${KEY_OPTS.map((k) => `<option ${k === (r.key || '모름') ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
+      <input class="bk-flow" placeholder="진행 순서 (선택)" value="${esc(r.flow || '')}" ${r.state !== 'done' ? 'disabled' : ''}>
+      <div class="bk-note">${st}
+        ${r.state === 'done' ? `<label class="row" style="gap:4px;font-size:13px"><input type="checkbox" class="bk-skip" ${r.skip ? 'checked' : ''}>건너뛰기</label>` : ''}</div>
+    </div></div>`;
+}
+function bulkNote(r) {
+  const m = libraryMatch(r.title);
+  const k = r.key || null;
+  if (!r.title) return '<span class="warn-t">⚠ 제목을 적어 주세요</span>';
+  if (!m && tnorm(r.title).length > 16) return '<span class="warn-t">⚠ 제목을 확인해 주세요 (가사를 제목으로 읽었을 수 있어요)</span>';
+  if (!m) return '<span class="new-t">🆕 새 곡</span>';
+  const has = m.versions.find((v) => (v.key || null) === k && v.files && v.files.length);
+  if (has) return `<span class="warn-t">⚠ 악보함에 <b>${esc(m.title)} ${esc(k || '')}</b> 악보가 이미 있어요</span>`;
+  return `<span class="new-t">📚 악보함의 <b>${esc(m.title)}</b>에 ${esc(k || '키 미정')} 악보 추가</span>`;
+}
+function drawBulk() {
+  const box = $('#bk-list');
+  if (!box) return;
+  box.innerHTML = bulk.map(bulkRow).join('');
+  const done = bulk.filter((r) => r.state === 'done');
+  const go = done.filter((r) => !r.skip);
+  $('#bk-actions').hidden = !done.length || done.length < bulk.length;
+  if ($('#bk-sum')) $('#bk-sum').textContent = `${go.length}장 저장 · ${done.length - go.length}장 건너뜀`;
+}
+// 화면에서 고친 값 반영
+function collectBulk() {
+  document.querySelectorAll('.bk-row').forEach((el) => {
+    const r = bulk[+el.dataset.i];
+    if (!r || r.state !== 'done') return;
+    r.title = el.querySelector('.bk-title').value.trim();
+    const k = el.querySelector('.bk-key').value;
+    r.key = k === '모름' ? null : k;
+    r.flow = el.querySelector('.bk-flow').value.trim();
+    r.skip = el.querySelector('.bk-skip').checked;
+  });
+}
+async function startBulk(files) {
+  bulk = files.map((f) => ({ file: f, url: URL.createObjectURL(f), state: 'wait' }));
+  drawBulk();
+  const prog = $('#bk-progress');
+  prog.hidden = false;
+  try { await loadOCR(); } catch { prog.textContent = '자동 인식을 쓸 수 없어요 (인터넷 연결 확인). 제목·키를 직접 적어 주세요.'; }
+  for (let i = 0; i < bulk.length; i++) {
+    if (!$('#bk-list')) return; // 창을 닫으면 멈춤
+    collectBulk();
+    const r = bulk[i];
+    r.state = 'read';
+    prog.textContent = `🔍 ${i + 1} / ${bulk.length} 읽는 중… (처음 한 번은 10~20초 걸려요)`;
+    drawBulk();
+    try {
+      const g = window.OCR ? await OCR.read(r.file) : {};
+      const m = libraryMatch(g.title);
+      r.title = m ? m.title : g.title || '';
+      r.key = g.key || null;
+      r.flow = g.flow || '';
+      // 제목을 못 읽었고 바로 앞 악보와 이어지는 쪽이면 앞 곡의 다음 쪽으로
+      if (!r.title && i > 0 && bulk[i - 1].title) { r.title = bulk[i - 1].title; r.key = r.key || bulk[i - 1].key; r.page2 = true; }
+    } catch { r.title = r.title || ''; }
+    r.state = 'done';
+    const m = libraryMatch(r.title);
+    r.skip = !!(m && m.versions.find((v) => (v.key || null) === (r.key || null) && v.files && v.files.length));
+    drawBulk();
+  }
+  prog.innerHTML = '✨ 다 읽었어요. <b>제목·키를 확인</b>하고 틀린 곳은 고친 뒤 저장해 주세요. (같은 제목·같은 키는 한 곡의 여러 쪽으로 묶여요)';
+}
+async function saveBulk(btn) {
+  collectBulk();
+  const go = bulk.filter((r) => r.state === 'done' && !r.skip);
+  if (!go.length) return toast('저장할 악보가 없어요');
+  if (go.some((r) => !r.title)) return toast('제목이 비어 있는 악보가 있어요');
+  btn.disabled = true; btn.textContent = '저장 중…';
+  // 같은 제목·키끼리 묶기 (순서 유지)
+  const groups = [];
+  for (const r of go) {
+    const g = groups.find((x) => tnorm(x.title) === tnorm(r.title) && x.key === r.key);
+    const blob = await compressImage(r.file);
+    if (g) { g.blobs.push(blob); if (!g.flow && r.flow) g.flow = r.flow; }
+    else groups.push({ title: r.title, key: r.key, flow: r.flow, blobs: [blob] });
+  }
+  const newSongs = [];
+  for (const [i, g] of groups.entries()) {
+    newSongs.push({ tempId: `bulk-${Date.now().toString(36)}-${i}`, title: g.title, key: g.key, youtube: '', flow: g.flow, files: await Promise.all(g.blobs.map(blobToDataURL)) });
+  }
+  if (MODE !== 'team') {
+    const r = await fetch('/api/import', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ submission: { type: 'worship-conti-submission', v: 1, newSongs }, deploy: true }) })
+      .then(async (x) => ({ ok: x.ok, text: await x.text() })).catch((e) => ({ ok: false, text: String(e) }));
+    if (!r.ok) { btn.disabled = false; btn.textContent = '저장하고 팀 사이트에 반영'; return toast('실패: ' + r.text); }
+    closeModal(); await load(); render();
+    return toast('✅ ' + r.text);
+  }
+  // 인도자: 이 기기 악보함에도 넣고(콘티에 바로 쓰기), 마스터에게 보낼 파일 만들기
+  const ns = readNewSongs();
+  for (const [i, g] of groups.entries()) {
+    const id = newSongs[i].tempId;
+    const refs = [];
+    for (let j = 0; j < g.blobs.length; j++) { await idbPut(`${id}-${j}`, g.blobs[j]); refs.push(`idb:${id}-${j}`); }
+    const song = { id, title: g.title, versions: [{ key: g.key, files: refs }], time: null, tempo: null, flow: g.flow, memo: '', tags: ['새 곡'], youtube: '', _new: true };
+    ns[id] = song; songs.push(song); songMap[id] = song;
+  }
+  writeJSON(NEWSONG_KEY, ns);
+  const who = (entry && entry.name) || (entry && entry.role === 'master' ? '마스터' : access.name || '');
+  const sub = { type: 'worship-conti-submission', v: 1, createdAt: new Date().toISOString(),
+    from: { name: who, login: access.login || '' }, newSongs, message: `악보 ${newSongs.length}곡 올림` };
+  const name = `콘티_악보${newSongs.length}곡_${who || '인도자'}_${todayStr()}.json`.replace(/\s+/g, '');
+  const file = new File([JSON.stringify(sub)], name, { type: 'application/json' });
+  closeModal(); render();
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); return toast('저장했어요. 마스터가 반영하면 악보함에 들어가요'); } catch (e) { if (e.name === 'AbortError') return toast('저장을 취소했어요. 악보는 이 기기 악보함에 들어 있어요'); }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  toast('저장했어요. 내려받은 파일을 카톡으로 마스터에게 보내 주세요');
+}
+
 /* ---------- 인도자 → 마스터에게 보내기 ---------- */
 function openSend() {
   const sl = currentSetlist();
@@ -733,6 +873,8 @@ async function previewImport(file, preset, inboxId) {
       const n = tmp[it.songId]; const s = songMap[it.songId];
       return `<li>${esc(n ? n.title : s ? s.title : '(알 수 없는 곡)')} ${keyBadge(it.key)}${n ? ` <span class="badge new">새 곡 · 악보 ${n.files.length}장</span>` : ''}${it.youtube ? ' ▶' : ''}${it.note ? ` <small>📝 ${esc(it.note)}</small>` : ''}</li>`;
     }).join('')}</ol>` : ''}
+    ${!sl && (sub.newSongs || []).length ? `<p><b>악보 ${sub.newSongs.length}곡</b> (콘티 없이 악보만)</p>
+      <ol>${sub.newSongs.map((n) => { const m = libraryMatch(n.title); return `<li>${esc(n.title)} ${keyBadge(n.key)} <span class="badge new">악보 ${n.files.length}장</span>${m ? ` <small>📚 악보함의 ${esc(m.title)}에 추가</small>` : ' <small>🆕 새 곡</small>'}</li>`; }).join('')}</ol>` : ''}
     ${sub.message ? `<p class="memo">💬 ${esc(sub.message)}</p>` : ''}
     ${sub.passwordRequest ? `<label class="row" style="gap:6px"><input type="checkbox" id="imp-pw" checked> ${esc(sl ? sl.service : '')} 팀원 비밀번호를 <b>${esc(sub.passwordRequest)}</b>(으)로 바꾸기</label>` : ''}
     <div class="row" style="margin-top:10px"><button class="btn primary" data-act="imp-go">반영하고 팀 사이트에 올리기</button>
@@ -900,7 +1042,7 @@ function libraryKeys() {
 function renderLibrary() {
   const { keys, count } = libraryKeys();
   return `<div class="row"><div><h1>악보함</h1><p class="sub">${songs.filter(hasScore).length}곡 · 키별로 정리</p></div>
-      <span class="spacer"></span>${canEdit() ? '<button class="btn primary" data-act="new-song">＋ 새 곡 · 악보 올리기</button>' : ''}</div>
+      <span class="spacer"></span>${canEdit() ? '<button class="btn" data-act="bulk">📚 여러 악보 한꺼번에</button><button class="btn primary" data-act="new-song">＋ 새 곡 · 악보 올리기</button>' : ''}</div>
     <div class="toolbar"><input class="search" id="q" type="search" placeholder="곡 제목 검색" value="${esc(ui.q)}">
       <select class="search" id="sort" style="flex:0 1 170px">
         ${[['title', '제목순'], ['most', '많이 부른 순'], ['oldest', '오래 안 부른 순']].map(([v, t]) => `<option value="${v}" ${ui.sort === v ? 'selected' : ''}>${t}</option>`).join('')}
@@ -1133,7 +1275,7 @@ async function loadInbox() {
   if (tab) tab.textContent = inboxItems.length ? `관리 (${inboxItems.length})` : '관리';
   box.innerHTML = inboxItems.length ? inboxItems.map((x, i) => {
     const sl = x.sub.setlist || {};
-    return `<div class="inbox-item"><div><b>${esc((x.sub.from && x.sub.from.name) || '이름 없음')}</b> · ${sl.date ? fmtDate(sl.date) : ''} ${esc(svcTitle(sl.service || ''))} · ${(sl.songs || []).length}곡${(x.sub.newSongs || []).length ? ` · 새 곡 ${x.sub.newSongs.length}` : ''}
+    return `<div class="inbox-item"><div><b>${esc((x.sub.from && x.sub.from.name) || '이름 없음')}</b> · ${sl.date ? `${fmtDate(sl.date)} ${esc(svcTitle(sl.service || ''))} · ${(sl.songs || []).length}곡` : '악보만'}${(x.sub.newSongs || []).length ? ` · 새 곡 ${x.sub.newSongs.length}` : ''}
       <div class="sub" style="margin:0;font-size:12px">${new Date(x.mtime * 1000).toLocaleString('ko-KR')} 받음</div></div>
       <button class="btn primary" data-act="inbox-open" data-i="${i}">미리보기 · 반영</button></div>`;
   }).join('') : '<p class="sub" style="margin:0">새로 받은 콘티가 없어요</p>';
@@ -1232,6 +1374,8 @@ document.addEventListener('click', async (e) => {
     case 'rm': mutate((sl) => sl.songs.splice(+i, 1)); break;
     case 'worship': openWorship(currentSetlist()); break;
     case 'new-song': openNewSong(); break;
+    case 'bulk': openBulk(); break;
+    case 'bk-save': saveBulk(el); break;
     case 'wb-start': {
       const date = $('#wb-date').value;
       const service = $('#wb-svc') ? $('#wb-svc').value : editableServices()[0];
@@ -1329,6 +1473,7 @@ document.addEventListener('click', async (e) => {
 });
 
 document.addEventListener('change', (e) => {
+  if (e.target.closest('.bk-row')) { collectBulk(); drawBulk(); return; }
   if (e.target.id === 'imp-file' && e.target.files[0]) return previewImport(e.target.files[0]);
   const el = e.target.closest('[data-act]');
   if (!el) return;

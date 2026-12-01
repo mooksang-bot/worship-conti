@@ -115,3 +115,4 @@ const OCR = (() => {
   }
   return { read };
 })();
+window.OCR = OCR;
