@@ -939,7 +939,12 @@ function renderGrid() {
       <div class="thumb">${v.files.length ? `<img loading="lazy" data-src="${esc(v.files[0])}" alt="">` : '악보 없음'}</div>
       <div class="meta"><div class="title">${s._new ? '<span class="badge new">새 곡</span> ' : ''}${esc(s.title)}</div><div class="keys">${keys}</div>${usedTag}</div></button>`);
   });
-  return cards.join('') || `<p class="empty" style="grid-column:1/-1">검색 결과가 없어요</p>`;
+  if (cards.length) return cards.join('');
+  // 악보함에 없는 곡: 인터넷에서 찾기 + (인도자·마스터) 새 곡 올리기
+  return `<div class="card empty" style="grid-column:1/-1">
+      ${ui.q.trim() ? `<b>'${esc(ui.q.trim())}'</b> 악보가 악보함에 없어요${scoreSearch(ui.q.trim())}
+        ${canEdit() ? '<p class="sub" style="margin:10px 0 0;font-size:13px">찾은 악보를 사진으로 저장한 뒤 <button class="btn small primary" data-act="new-song">＋ 새 곡 · 악보 올리기</button></p>' : ''}`
+      : '이 키에는 악보가 없어요'}</div>`;
 }
 
 /* ---------- 화면: 콘티 ---------- */
