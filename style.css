@@ -339,3 +339,5 @@ body.locked .tabs, body.locked .logout { visibility: hidden; }
 .bk-title { flex: 1; font-weight: 700; }
 .bk-note { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; font-size: 13px; }
 .warn-t { color: var(--warn); } .new-t { color: var(--accent); }
+.svc-custom { border: 2px solid var(--accent); background: var(--surface); border-radius: 8px; padding: 7px 10px; font-size: 15px; min-width: 200px; }
+.writebox select, .field select { min-width: 120px; }

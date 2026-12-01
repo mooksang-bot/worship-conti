@@ -21,7 +21,34 @@ const editableServices = () => (MODE !== 'team' ? services()
   : !entry ? []
   : entry.role === 'master' ? serviceList.filter((x) => svcKeys[x.id]).map((x) => x.name)
   : entry.role === 'leader' ? serviceList.filter((x) => x.id === entry.sid).map((x) => x.name) : []);
-const canEditSetlist = (sl) => MODE !== 'team' || (isLeader() && editableServices().includes((serviceOf(sl.service) || {}).name));
+const canEditSetlist = (sl) => MODE !== 'team' || (typeof entry !== 'undefined' && entry && entry.role === 'master')
+  || (isLeader() && editableServices().includes((serviceOf(sl.service) || {}).name));
+// 예배 고르기: 마스터는 '특별 찬양' 대신 이름을 직접 입력 (예: 성탄절 찬양, 송구영신 예배)
+const CUSTOM_SVC = '__custom';
+const canCustomSvc = () => MODE !== 'team' || (typeof entry !== 'undefined' && entry && entry.role === 'master');
+function svcSelect(id, cls) {
+  const list = editableServices().filter((x) => !(canCustomSvc() && (serviceOf(x) || {}).id === 'special'));
+  return `<select id="${id}" class="${cls || ''}">${list.map((x) => `<option>${esc(x)}</option>`).join('')}
+      ${canCustomSvc() ? `<option value="${CUSTOM_SVC}">✏️ 직접 입력 (특별 예배)</option>` : ''}</select>
+    <input type="text" id="${id}-custom" class="svc-custom" placeholder="예배 이름 (예: 성탄절 찬양)" hidden>`;
+}
+function svcValue(id) {
+  const sel = $('#' + id);
+  if (!sel) return null;
+  if (sel.value !== CUSTOM_SVC) return sel.value;
+  const v = $('#' + id + '-custom').value.trim().replace(/[_#/\\]/g, ' ').replace(/\s+/g, ' ');
+  return v || null;
+}
+function bindSvcSelect(id, dateId) {
+  const sel = $('#' + id);
+  if (!sel) return;
+  sel.addEventListener('change', () => {
+    const custom = sel.value === CUSTOM_SVC;
+    $('#' + id + '-custom').hidden = !custom;
+    if (custom) $('#' + id + '-custom').focus();
+    else if (dateId && $('#' + dateId)) $('#' + dateId).value = nextDay(serviceDow(sel.value));
+  });
+}
 const serviceDow = (name) => (/수요/.test(name) ? 3 : /금요/.test(name) ? 5 : /주일/.test(name) ? 0 : 5);
 const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const LOCAL_KEY = 'worship.setlists.v1';
@@ -534,7 +561,7 @@ function openAddTo(songId, key) {
       <select id="add-target">${opts}<option value="__new">＋ 새 콘티 만들기</option></select></div>
     <div id="new-fields" ${opts ? 'hidden' : ''}>
       <div class="field"><label>날짜</label><input type="date" id="add-date" value="${nextDay(serviceDow(editableServices()[0] || ""))}"></div>
-      <div class="field"><label>예배</label><select id="add-svc">${editableServices().map((x) => `<option>${x}</option>`).join('')}</select></div>
+      <div class="field"><label>예배</label>${svcSelect('add-svc')}</div>
     </div>
     ${s.versions.length > 1 ? `<div class="field"><label>키</label><select id="add-key">${s.versions.map((v) => `<option ${v.key === key ? 'selected' : ''}>${esc(v.key)}</option>`).join('')}</select></div>` : ''}
     <div class="row" style="margin-top:16px"><span class="spacer"></span>
@@ -542,9 +569,7 @@ function openAddTo(songId, key) {
   const sel = $('#add-target');
   sel.value = opts ? sel.options[0].value : '__new';
   sel.addEventListener('change', () => ($('#new-fields').hidden = sel.value !== '__new'));
-  $('#add-svc').addEventListener('change', (e) => {
-    $('#add-date').value = nextDay(serviceDow(e.target.value));
-  });
+  bindSvcSelect('add-svc', 'add-date');
 }
 
 function confirmAdd(songId, key) {
@@ -553,8 +578,9 @@ function confirmAdd(songId, key) {
   let sl;
   if (target === '__new') {
     const date = $('#add-date').value;
-    const service = $('#add-svc').value;
+    const service = svcValue('add-svc');
     if (!date) return toast('날짜를 선택해 주세요');
+    if (!service) return toast('예배 이름을 적어 주세요');
     sl = setlists.find((x) => slId(x) === `${date}_${service}`) || { date, service, songs: [], memo: '' };
   } else {
     sl = setlists.find((x) => slId(x) === target);
@@ -574,13 +600,11 @@ function confirmAdd(songId, key) {
 
 function openNewSetlist() {
   openModal(`<h1>새 콘티</h1>
-    <div class="field"><label>예배</label><select id="new-svc">${editableServices().map((x) => `<option>${x}</option>`).join('')}</select></div>
+    <div class="field"><label>예배</label>${svcSelect('new-svc')}</div>
     <div class="field"><label>날짜</label><input type="date" id="new-date" value="${nextDay(serviceDow(editableServices()[0] || ""))}"></div>
     <div class="row" style="margin-top:16px"><span class="spacer"></span>
       <button class="btn primary" data-act="new-confirm">만들기</button></div>`, true);
-  $('#new-svc').addEventListener('change', (e) => {
-    $('#new-date').value = nextDay(serviceDow(e.target.value));
-  });
+  bindSvcSelect('new-svc', 'new-date');
 }
 
 
@@ -998,12 +1022,12 @@ function writeBox() {
   const svcs = editableServices();
   if (!svcs.length) return '';
   const svc = svcs[0];
-  const drafts = setlists.filter((x) => readLocal().edited[slId(x)] && svcs.includes(x.service)).sort((a, b) => a.date.localeCompare(b.date));
+  const drafts = setlists.filter((x) => readLocal().edited[slId(x)] && canEditSetlist(x)).sort((a, b) => a.date.localeCompare(b.date));
   return `<section class="card writebox">
       <h2>✏️ 콘티 작성하기</h2>
       <p class="sub" style="margin:0 0 10px">${entry && entry.name ? `${esc(entry.name)} 님, ` : ''}날짜를 고르고 작성을 시작하세요</p>
       <div class="row">
-        ${svcs.length > 1 ? `<select id="wb-svc">${svcs.map((x) => `<option>${esc(x)}</option>`).join('')}</select>` : `<span class="badge">${esc(svcTitle(svc))}</span>`}
+        ${svcs.length > 1 || canCustomSvc() ? svcSelect('wb-svc') : `<span class="badge">${esc(svcTitle(svc))}</span>`}
         <input type="date" id="wb-date" value="${nextDay(serviceDow(svc))}">
         <button class="btn primary" data-act="wb-start">작성 시작</button>
       </div>
@@ -1017,6 +1041,7 @@ function renderHome() {
   const upcoming = setlists.filter((x) => x.date >= today).sort((a, b) => a.date.localeCompare(b.date));
   const past = setlists.filter((x) => x.date < today).slice(0, 4);
   const sub = MODE === 'team' && entry && entry.sid ? svcTitle((serviceList.find((x) => x.id === entry.sid) || {}).name) : '수요 · 금요 · 주일 오전 · 주일 오후';
+  setTimeout(() => bindSvcSelect('wb-svc', 'wb-date'));
   return `${isLeader() ? writeBox() : ''}${draftBar()}
     <div class="row"><div><h1>콘티</h1><p class="sub">${esc(sub)}</p></div>
       <span class="spacer"></span>${canEdit() && !isLeader() ? '<button class="btn primary" data-act="new-setlist">＋ 새 콘티</button>' : ''}</div>
@@ -1359,8 +1384,9 @@ document.addEventListener('click', async (e) => {
     case 'add-confirm': confirmAdd(id, key); break;
     case 'new-setlist': openNewSetlist(); break;
     case 'new-confirm': {
-      const date = $('#new-date').value, service = $('#new-svc').value;
+      const date = $('#new-date').value, service = svcValue('new-svc');
       if (!date) return toast('날짜를 선택해 주세요');
+      if (!service) return toast('예배 이름을 적어 주세요');
       const sid = `${date}_${service}`;
       if (!setlists.find((x) => slId(x) === sid)) saveSetlist({ date, service, songs: [], memo: '' });
       closeModal();
@@ -1378,8 +1404,9 @@ document.addEventListener('click', async (e) => {
     case 'bk-save': saveBulk(el); break;
     case 'wb-start': {
       const date = $('#wb-date').value;
-      const service = $('#wb-svc') ? $('#wb-svc').value : editableServices()[0];
+      const service = $('#wb-svc') ? svcValue('wb-svc') : editableServices()[0];
       if (!date) return toast('날짜를 골라 주세요');
+      if (!service) return toast('예배 이름을 적어 주세요');
       const sid = `${date}_${service}`;
       if (!setlists.find((x) => slId(x) === sid)) saveSetlist({ date, service, songs: [], memo: '' });
       else if (!readLocal().edited[sid]) saveSetlist(structuredClone(setlists.find((x) => slId(x) === sid)));
