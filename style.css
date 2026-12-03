@@ -345,3 +345,21 @@ body.locked .tabs, body.locked .logout { visibility: hidden; }
 .steps li { margin: 4px 0; }
 .autolog { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
 #tok { flex: 1; min-width: 0; border: 2px solid var(--accent); border-radius: 8px; padding: 7px 10px; background: #fff; color: #000; -webkit-text-fill-color: #000; }
+
+/* 송폼 색 표시 (색은 가독성용) */
+:root { --fr: #d63c3b; --fg: #2f7a12; --fb: #1d64b0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fr: #ff8a80; --fg: #9ad86a; --fb: #7ab8ff; } }
+:root[data-theme="dark"], #worship { --fr: #ff8a80; --fg: #9ad86a; --fb: #7ab8ff; }
+.sf { display: flex; flex-wrap: wrap; align-items: baseline; overflow-wrap: anywhere; font-weight: 700; letter-spacing: .3px; }
+span.sf { display: inline-flex; }
+.flow.sf { font-size: 18px; line-height: 1.5; }
+.fseg { white-space: nowrap; }
+.fsep { font-style: normal; color: var(--muted); padding: 0 3px; font-weight: 400; }
+.fr { color: var(--fr); } .fg { color: var(--fg); } .fb { color: var(--fb); }
+.fown { margin-left: auto; font-size: 11px; font-weight: 400; color: var(--muted); align-self: center; }
+.fe-out { font-size: 24px; min-height: 48px; margin-bottom: 12px; }
+.fe-pad { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.fe-pad .btn { min-width: 52px; font-size: 15px; }
+#worship .w-flow { font-size: 16px; display: flex; flex-wrap: wrap; align-items: baseline; }
+#worship .w-flow .w-note { color: #ccc; font-size: 13px; }
+#worship .w-noscore .f.sf { justify-content: center; font-size: 26px; }

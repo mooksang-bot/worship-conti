@@ -386,6 +386,15 @@ new MutationObserver(() => {
 
 /* ---------- 도우미 ---------- */
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- 송폼 (진행 순서) 색 표시: 색은 읽기 쉽게 하려는 것뿐 (전주=빨강, 구간=초록, 끝맺음=파랑) ---------- */
+const FLOW_INTRO = /^(int|intro|interlude|inter|인트로|전주|간주)\s*\d*\s*(\(.*\))?$/i;
+const FLOW_SEC = /^[A-Da-d0-9:.,\s×xX()절]+$/;
+function flowCls(p) { if (FLOW_INTRO.test(p)) return 'fr'; if (FLOW_SEC.test(p) && /[A-D]/i.test(p)) return 'fg'; return 'fb'; }
+function flowHTML(flow) {
+  const parts = String(flow || '').split('~').map((p) => p.trim()).filter(Boolean);
+  return parts.map((p, i) => `<span class="fseg ${flowCls(p)}">${esc(p)}${i < parts.length - 1 ? '<i class="fsep">~</i>' : ''}</span>`).join('');
+}
 const $ = (sel) => document.querySelector(sel);
 
 function fmtDate(d) {
@@ -503,7 +512,7 @@ function openSong(songId, key) {
       ${s.time ? `<span class="sub" style="margin:0">${esc(s.time)}${s.tempo ? ` · ♩=${s.tempo}` : ''}</span>` : ''}</div>
     ${tabs}
     ${statLine}
-    ${flow ? `<div class="flow">${esc(flow)}</div>` : ''}
+    ${flow ? `<div class="flow sf">${flowHTML(flow)}</div>` : ''}
     ${s.memo ? `<div class="memo">${esc(s.memo)}</div>` : ''}
     <div class="row song-actions">
       ${canEdit() ? `<button class="btn primary" data-act="add-to" data-id="${s.id}" data-key="${esc(v.key || '')}">＋ 콘티에 추가</button>` : ''}
@@ -943,7 +952,7 @@ function openWorship(sl) {
     const s = songMap[it.songId];
     if (!s) return;
     const v = versionOf(s, it.key);
-    const meta = { si, title: s.title, key: it.key || v.key, flow: v.flow || s.flow, note: it.note, link: it.linkNext };
+    const meta = { si, title: s.title, key: it.key || v.key, flow: it.flow || v.flow || s.flow, note: it.note, link: it.linkNext };
     if (v.files.length) v.files.forEach((f, pi) => pages.push({ ...meta, file: f, pi, pn: v.files.length }));
     else pages.push({ ...meta, file: null, pi: 0, pn: 1 });
   });
@@ -959,7 +968,7 @@ function openWorship(sl) {
     </div>
     <div class="w-stage">${pages.map((pg, k) => `<div class="w-page" data-k="${k}" hidden>${pg.file
         ? `<img data-watch="1" data-src="${esc(pg.file)}" alt="${esc(pg.title)} 악보">`
-        : `<div class="w-noscore"><div class="t">${esc(pg.title)}</div><div class="k">${esc(pg.key || '')}</div><div class="f">${esc(pg.flow || '악보 없음')}</div>${scoreSearch(pg.title, pg.key)}</div>`}</div>`).join('')}</div>
+        : `<div class="w-noscore"><div class="t">${esc(pg.title)}</div><div class="k">${esc(pg.key || '')}</div><div class="f sf">${pg.flow ? flowHTML(pg.flow) : '악보 없음'}</div>${scoreSearch(pg.title, pg.key)}</div>`}</div>`).join('')}</div>
     <div class="w-next"></div>`;
   document.body.appendChild(el);
   document.body.style.overflow = 'hidden';
@@ -1002,7 +1011,7 @@ function showPage(k) {
   const pg = pages[k];
   el.querySelector('.w-pos').textContent = `${pg.si + 1}/${wm.titles.length}`;
   el.querySelector('.w-title').innerHTML = `${esc(pg.title)} ${keyBadge(pg.key)}${pg.pn > 1 ? ` <small>${pg.pi + 1}/${pg.pn}쪽</small>` : ''}`;
-  el.querySelector('.w-flow').textContent = [pg.flow, pg.note].filter(Boolean).join('  ·  ');
+  el.querySelector('.w-flow').innerHTML = (pg.flow ? `<span class="sf">${flowHTML(pg.flow)}</span>` : '') + (pg.note ? `<span class="w-note">${pg.flow ? '  ·  ' : ''}${esc(pg.note)}</span>` : '');
   const nextSong = wm.titles[pg.si + 1];
   const lastPageOfSong = pg.pi === pg.pn - 1;
   el.querySelector('.w-next').textContent = lastPageOfSong
@@ -1156,7 +1165,7 @@ function renderSetlist(id) {
     const s = songMap[it.songId];
     if (!s) return '';
     const v = versionOf(s, it.key);
-    const flow = v.flow || s.flow;
+    const flow = it.flow || v.flow || s.flow;
     const files = v.files;
     const keyChanged = it.key && v.key !== it.key;
     const warn = recentWarn(s.id, sl.date);
@@ -1168,6 +1177,7 @@ function renderSetlist(id) {
         <button class="btn small" data-act="mv" data-i="${i}" data-d="1" ${i === sl.songs.length - 1 ? 'disabled' : ''}>↓</button>
         ${s.versions.length > 1 ? `<select data-act="set-key" data-i="${i}">${s.versions.map((x) => `<option ${x.key === it.key ? 'selected' : ''}>${esc(x.key)}</option>`).join('')}</select>` : ''}
         <label class="row" style="gap:4px;font-size:13px"><input type="checkbox" data-act="link" data-i="${i}" ${it.linkNext ? 'checked' : ''}>다음 곡과 이어서</label>
+        <button class="btn small primary" data-act="flow-edit" data-i="${i}">🎵 송폼 입력</button>
         <button class="btn small danger" data-act="rm" data-i="${i}">삭제</button>
         <input type="text" data-act="note" data-i="${i}" placeholder="인도자 메모 (예: 후렴 2번 반복)" value="${esc(it.note || '')}">
         <input type="text" data-act="ytset" data-i="${i}" placeholder="유튜브 링크 (이 콘티에서 쓸 영상)" value="${esc(it.youtube || '')}">
@@ -1177,7 +1187,7 @@ function renderSetlist(id) {
           <div style="flex:1"><div class="t">${esc(s.title)} ${keyBadge(it.key || v.key)}</div>
             <div class="artist">${s.artist ? `${esc(s.artist)} · ` : ''}${nth === 1 ? '처음 부르는 곡' : `${nth}번째 인도`}</div></div></div>
         ${warnHtml}
-        ${flow ? `<div class="flow">${esc(flow)}</div>` : ''}
+        ${flow ? `<div class="flow sf">${flowHTML(flow)}${it.flow ? '<span class="fown">이 콘티 송폼</span>' : ''}</div>` : ''}
         ${it.note ? `<div class="memo">📝 ${esc(it.note)}</div>` : ''}
         ${keyChanged ? `<div class="memo">※ ${esc(it.key)} 키 악보가 없어 ${esc(v.key)} 악보를 보여줘요</div>${scoreSearch(s.title, it.key, true)}` : ''}
         ${editRow}
@@ -1213,6 +1223,55 @@ function currentSetlist() {
   if (!m) return null;
   const id = decodeURIComponent(m[1]);
   return setlists.find((x) => slId(x) === id) || null;
+}
+/* ---------- 송폼 입력 창 (콘티 곡마다) ---------- */
+function openFlowEditor(i) {
+  const sl = currentSetlist();
+  const it = sl && sl.songs[i];
+  const s = it && songMap[it.songId];
+  if (!s) return;
+  const v = versionOf(s, it.key);
+  const base = v.flow || s.flow || '';
+  const btn = (t, a) => `<button class="btn small" data-fe="${a || t}">${esc(t)}</button>`;
+  openModal(`<h1>🎵 송폼 입력</h1>
+    <div class="sub" style="margin:0 0 10px">${esc(s.title)} ${keyBadge(it.key || v.key)}</div>
+    <div class="fe-out flow sf"></div>
+    <div class="field"><label>직접 입력 ( ~ 로 나눠요 )</label>
+      <input id="fe-inp" type="text" value="${esc(it.flow || base)}" placeholder="예: int4~A1BC~int4~A2BC~CCCC~기도" autocomplete="off"></div>
+    <div class="fe-pad">${['int', 'int4', 'int8', '~'].map((t) => btn(t)).join('')}</div>
+    <div class="fe-pad">${['A', 'B', 'C', 'D', '1', '2', '3'].map((t) => btn(t)).join('')}</div>
+    <div class="fe-pad">${btn('기도')}${btn('out')}${btn('⌫ 한 칸 지우기', 'back')}${btn('전체 지우기', 'clear')}</div>
+    <div class="row" style="gap:6px;margin-top:6px"><input id="fe-end" type="text" placeholder="끝맺음 가사 (예: 시온에서)" style="flex:1;min-width:0"><button class="btn small" data-fe="end">추가</button></div>
+    ${base ? `<p class="sub" style="font-size:13px;margin:12px 0 0">곡 기본 송폼: <span class="sf">${flowHTML(base)}</span></p>` : ''}
+    <div class="row" style="margin-top:16px">${it.flow && base ? '<button class="btn" data-fe="reset">기본 송폼으로</button>' : ''}<span class="spacer"></span>
+      <button class="btn" data-close>취소</button><button class="btn primary" data-fe="save">저장</button></div>`, true);
+  const inp = $('#fe-inp'), out = $('.fe-out');
+  const draw = () => { out.innerHTML = flowHTML(inp.value) || '<span class="sub" style="margin:0">아직 송폼이 없어요</span>'; };
+  const add = (t) => {
+    let val = inp.value.replace(/\s+$/, '');
+    if (t === '~') val = val.endsWith('~') ? val : val + '~';
+    else if (/^[A-D0-9]$/.test(t)) val += t; // 구간·절 번호는 붙여 쓰기 (A1BC)
+    else val = val && !val.endsWith('~') ? `${val}~${t}` : val + t;
+    inp.value = val; draw();
+  };
+  inp.addEventListener('input', draw);
+  $('#modal .sheet').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-fe]');
+    if (!b) return;
+    const a = b.dataset.fe;
+    if (a === 'save') {
+      const val = inp.value.trim().replace(/\s*~\s*/g, '~').replace(/^~+|~+$/g, '');
+      closeModal();
+      mutate((x) => { if (val && val !== base) x.songs[i].flow = val; else delete x.songs[i].flow; });
+      return toast('송폼을 저장했어요');
+    }
+    if (a === 'reset') { inp.value = base; return draw(); }
+    if (a === 'clear') { inp.value = ''; return draw(); }
+    if (a === 'back') { const m = inp.value.match(/(~?int\d*|[\s\S])$/i); inp.value = m ? inp.value.slice(0, -m[0].length) : ''; return draw(); }
+    if (a === 'end') { const e2 = $('#fe-end'); if (e2.value.trim()) { add(e2.value.trim()); e2.value = ''; } return; }
+    add(a);
+  });
+  draw();
 }
 function mutate(fn) {
   const sl = structuredClone(currentSetlist());
@@ -1466,6 +1525,7 @@ document.addEventListener('click', async (e) => {
     case 'mv': mutate((sl) => { const a = +i, b = a + +d; [sl.songs[a], sl.songs[b]] = [sl.songs[b], sl.songs[a]]; }); break;
     case 'rm': mutate((sl) => sl.songs.splice(+i, 1)); break;
     case 'worship': openWorship(currentSetlist()); break;
+    case 'flow-edit': openFlowEditor(+i); break;
     case 'new-song': openNewSong(); break;
     case 'bulk': openBulk(); break;
     case 'tok-web': {
