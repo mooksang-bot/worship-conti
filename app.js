@@ -474,7 +474,7 @@ function toast(msg) {
 /* ---------- 모달 ---------- */
 function openModal(html, narrow) {
   const m = $('#modal');
-  m.innerHTML = `<div class="sheet card ${narrow ? 'narrow' : ''}" role="dialog" aria-modal="true">
+  m.innerHTML = `<div class="sheet card ${narrow === true ? 'narrow' : narrow || ''}" role="dialog" aria-modal="true">
     <button class="close" aria-label="닫기" data-close>×</button>${html}</div>`;
   m.hidden = false;
   document.body.style.overflow = 'hidden';
@@ -1230,9 +1230,10 @@ function currentSetlist() {
   return setlists.find((x) => slId(x) === id) || null;
 }
 /* ---------- 송폼 입력 창 (콘티 곡마다 · 곡 기본 송폼) ---------- */
-function flowEditor({ heading, s, key, value, base, baseLabel, resetLabel, onSave }) {
+// 넓은 화면: 왼쪽 입력 · 오른쪽 악보 전체 (송폼 띠가 입력하는 대로 바뀜) / 핸드폰: 위 입력 · 아래 악보
+function flowEditor({ heading, s, key, files, value, base, baseLabel, resetLabel, onSave }) {
   const btn = (t, a) => `<button class="btn small" data-fe="${a || t}">${esc(t)}</button>`;
-  openModal(`<h1>${heading}</h1>
+  openModal(`<div class="fe-split"><div class="fe-left"><h1>${heading}</h1>
     <div class="sub" style="margin:0 0 10px">${esc(s.title)} ${keyBadge(key)}</div>
     <div class="fe-out flow sf"></div>
     <div class="field"><label>직접 입력 ( ~ 로 나눠요 )</label>
@@ -1243,9 +1244,15 @@ function flowEditor({ heading, s, key, value, base, baseLabel, resetLabel, onSav
     <div class="row" style="gap:6px;margin-top:6px"><input id="fe-end" type="text" placeholder="끝맺음 가사 (예: 시온에서)" style="flex:1;min-width:0"><button class="btn small" data-fe="end">추가</button></div>
     ${base ? `<p class="sub" style="font-size:13px;margin:12px 0 0">${baseLabel}: <span class="sf">${flowHTML(base)}</span></p>` : ''}
     <div class="row" style="margin-top:16px">${resetLabel && base && value !== base ? `<button class="btn" data-fe="reset">${resetLabel}</button>` : ''}<span class="spacer"></span>
-      <button class="btn" data-close>취소</button><button class="btn primary" data-fe="save">저장</button></div>`, true);
-  const inp = $('#fe-inp'), out = $('.fe-out');
-  const draw = () => { out.innerHTML = flowHTML(inp.value) || '<span class="sub" style="margin:0">아직 송폼이 없어요</span>'; };
+      <button class="btn" data-close>취소</button><button class="btn primary" data-fe="save">저장</button></div></div>
+    <div class="fe-right">${(files || []).length
+      ? files.map((f, k) => `<div class="sheet-wrap">${k === 0 ? '<div class="score-band sf fe-band"></div>' : ''}<img data-src="${esc(f)}" alt="${esc(s.title)} 악보"></div>`).join('')
+      : `<div class="noscore">아직 악보 파일이 없어요</div>`}</div></div>`, 'fe-wide');
+  const inp = $('#fe-inp'), out = $('.fe-out'), band = $('.fe-band');
+  const draw = () => {
+    out.innerHTML = flowHTML(inp.value) || '<span class="sub" style="margin:0">아직 송폼이 없어요</span>';
+    if (band) band.innerHTML = flowHTML(inp.value) || '<span class="fadd">송폼을 입력하면 여기에 보여요</span>';
+  };
   const add = (t) => {
     let val = inp.value.replace(/\s+$/, '');
     if (t === '~') val = val.endsWith('~') ? val : val + '~';
@@ -1274,7 +1281,7 @@ function openFlowEditor(i) {
   if (!s) return;
   const v = versionOf(s, it.key);
   const base = v.flow || s.flow || '';
-  flowEditor({ heading: '🎵 송폼 입력 (이 콘티)', s, key: it.key || v.key, value: it.flow || base, base, baseLabel: '곡 기본 송폼', resetLabel: '기본 송폼으로',
+  flowEditor({ heading: '🎵 송폼 입력 (이 콘티)', s, key: it.key || v.key, files: v.files, value: it.flow || base, base, baseLabel: '곡 기본 송폼', resetLabel: '기본 송폼으로',
     onSave: (val) => {
       closeModal();
       mutate((x) => { if (val && val !== base) x.songs[i].flow = val; else delete x.songs[i].flow; });
@@ -1287,7 +1294,7 @@ function openBaseFlowEditor(songId, key) {
   if (!s) return;
   const v = versionOf(s, key);
   const cur = s.flow || '';
-  flowEditor({ heading: '🎵 곡 기본 송폼 고치기', s, key: v.key, value: cur, base: cur, baseLabel: '지금 기본 송폼', resetLabel: '처음대로',
+  flowEditor({ heading: '🎵 곡 기본 송폼 고치기', s, key: v.key, files: v.files, value: cur, base: cur, baseLabel: '지금 기본 송폼', resetLabel: '처음대로',
     onSave: async (val, btn) => {
       if (val === cur) { closeModal(); return toast('바뀐 내용이 없어요'); }
       btn.disabled = true; btn.textContent = '저장 중…';

@@ -380,3 +380,17 @@ span.sf { display: inline-flex; }
 .score-band.editable:hover { background: #fffbe6; }
 .score-band .fadd { color: #999; font-size: 16px; font-weight: 400; }
 .score-band .fpen { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 14px; opacity: .55; }
+
+/* 송폼 입력 창: 왼쪽 입력 · 오른쪽 악보 */
+.sheet.fe-wide { max-width: 1400px; padding: 14px; }
+.fe-split { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 16px; height: calc(100vh - 76px); }
+.fe-left, .fe-right { overflow-y: auto; min-height: 0; }
+.fe-left { padding-right: 4px; }
+.fe-right { display: grid; gap: 8px; align-content: start; padding-right: 40px; }
+.fe-right img { width: 100%; height: auto; display: block; background: #fff; border-radius: 0 0 6px 6px; border: 1px solid var(--line); }
+.fe-right .sheet-wrap:not(:first-child) img { border-radius: 6px; }
+@media (max-width: 760px) {
+  .fe-split { grid-template-columns: 1fr; height: auto; }
+  .fe-left, .fe-right { overflow: visible; }
+  .fe-right { padding-right: 0; }
+}
