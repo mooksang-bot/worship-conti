@@ -513,6 +513,7 @@ function openSong(songId, key) {
     ${tabs}
     ${statLine}
     ${flow ? `<div class="flow sf">${flowHTML(flow)}</div>` : ''}
+    ${canEdit() ? `<div class="row" style="margin-top:6px"><button class="btn small" data-act="base-flow" data-id="${s.id}" data-key="${esc(v.key || '')}">🎵 ${flow ? '기본 송폼 고치기' : '기본 송폼 넣기'}</button></div>` : ''}
     ${s.memo ? `<div class="memo">${esc(s.memo)}</div>` : ''}
     <div class="row song-actions">
       ${canEdit() ? `<button class="btn primary" data-act="add-to" data-id="${s.id}" data-key="${esc(v.key || '')}">＋ 콘티에 추가</button>` : ''}
@@ -1224,26 +1225,20 @@ function currentSetlist() {
   const id = decodeURIComponent(m[1]);
   return setlists.find((x) => slId(x) === id) || null;
 }
-/* ---------- 송폼 입력 창 (콘티 곡마다) ---------- */
-function openFlowEditor(i) {
-  const sl = currentSetlist();
-  const it = sl && sl.songs[i];
-  const s = it && songMap[it.songId];
-  if (!s) return;
-  const v = versionOf(s, it.key);
-  const base = v.flow || s.flow || '';
+/* ---------- 송폼 입력 창 (콘티 곡마다 · 곡 기본 송폼) ---------- */
+function flowEditor({ heading, s, key, value, base, baseLabel, resetLabel, onSave }) {
   const btn = (t, a) => `<button class="btn small" data-fe="${a || t}">${esc(t)}</button>`;
-  openModal(`<h1>🎵 송폼 입력</h1>
-    <div class="sub" style="margin:0 0 10px">${esc(s.title)} ${keyBadge(it.key || v.key)}</div>
+  openModal(`<h1>${heading}</h1>
+    <div class="sub" style="margin:0 0 10px">${esc(s.title)} ${keyBadge(key)}</div>
     <div class="fe-out flow sf"></div>
     <div class="field"><label>직접 입력 ( ~ 로 나눠요 )</label>
-      <input id="fe-inp" type="text" value="${esc(it.flow || base)}" placeholder="예: int4~A1BC~int4~A2BC~CCCC~기도" autocomplete="off"></div>
+      <input id="fe-inp" type="text" value="${esc(value)}" placeholder="예: int4~A1BC~int4~A2BC~CCCC~기도" autocomplete="off"></div>
     <div class="fe-pad">${['int', 'int4', 'int8', '~'].map((t) => btn(t)).join('')}</div>
     <div class="fe-pad">${['A', 'B', 'C', 'D', '1', '2', '3'].map((t) => btn(t)).join('')}</div>
     <div class="fe-pad">${btn('기도')}${btn('out')}${btn('⌫ 한 칸 지우기', 'back')}${btn('전체 지우기', 'clear')}</div>
     <div class="row" style="gap:6px;margin-top:6px"><input id="fe-end" type="text" placeholder="끝맺음 가사 (예: 시온에서)" style="flex:1;min-width:0"><button class="btn small" data-fe="end">추가</button></div>
-    ${base ? `<p class="sub" style="font-size:13px;margin:12px 0 0">곡 기본 송폼: <span class="sf">${flowHTML(base)}</span></p>` : ''}
-    <div class="row" style="margin-top:16px">${it.flow && base ? '<button class="btn" data-fe="reset">기본 송폼으로</button>' : ''}<span class="spacer"></span>
+    ${base ? `<p class="sub" style="font-size:13px;margin:12px 0 0">${baseLabel}: <span class="sf">${flowHTML(base)}</span></p>` : ''}
+    <div class="row" style="margin-top:16px">${resetLabel && base && value !== base ? `<button class="btn" data-fe="reset">${resetLabel}</button>` : ''}<span class="spacer"></span>
       <button class="btn" data-close>취소</button><button class="btn primary" data-fe="save">저장</button></div>`, true);
   const inp = $('#fe-inp'), out = $('.fe-out');
   const draw = () => { out.innerHTML = flowHTML(inp.value) || '<span class="sub" style="margin:0">아직 송폼이 없어요</span>'; };
@@ -1259,12 +1254,7 @@ function openFlowEditor(i) {
     const b = e.target.closest('[data-fe]');
     if (!b) return;
     const a = b.dataset.fe;
-    if (a === 'save') {
-      const val = inp.value.trim().replace(/\s*~\s*/g, '~').replace(/^~+|~+$/g, '');
-      closeModal();
-      mutate((x) => { if (val && val !== base) x.songs[i].flow = val; else delete x.songs[i].flow; });
-      return toast('송폼을 저장했어요');
-    }
+    if (a === 'save') return onSave(inp.value.trim().replace(/\s*~\s*/g, '~').replace(/^~+|~+$/g, ''), b);
     if (a === 'reset') { inp.value = base; return draw(); }
     if (a === 'clear') { inp.value = ''; return draw(); }
     if (a === 'back') { const m = inp.value.match(/(~?int\d*|[\s\S])$/i); inp.value = m ? inp.value.slice(0, -m[0].length) : ''; return draw(); }
@@ -1272,6 +1262,48 @@ function openFlowEditor(i) {
     add(a);
   });
   draw();
+}
+function openFlowEditor(i) {
+  const sl = currentSetlist();
+  const it = sl && sl.songs[i];
+  const s = it && songMap[it.songId];
+  if (!s) return;
+  const v = versionOf(s, it.key);
+  const base = v.flow || s.flow || '';
+  flowEditor({ heading: '🎵 송폼 입력 (이 콘티)', s, key: it.key || v.key, value: it.flow || base, base, baseLabel: '곡 기본 송폼', resetLabel: '기본 송폼으로',
+    onSave: (val) => {
+      closeModal();
+      mutate((x) => { if (val && val !== base) x.songs[i].flow = val; else delete x.songs[i].flow; });
+      toast('송폼을 저장했어요');
+    } });
+}
+// 곡의 기본 송폼 고치기: 마스터 컴퓨터는 바로 저장, 팀 사이트(인도자·마스터)는 보관함으로 보내 자동 반영
+function openBaseFlowEditor(songId, key) {
+  const s = songMap[songId];
+  if (!s) return;
+  const v = versionOf(s, key);
+  const cur = s.flow || '';
+  flowEditor({ heading: '🎵 곡 기본 송폼 고치기', s, key: v.key, value: cur, base: cur, baseLabel: '지금 기본 송폼', resetLabel: '처음대로',
+    onSave: async (val, btn) => {
+      if (val === cur) { closeModal(); return toast('바뀐 내용이 없어요'); }
+      btn.disabled = true; btn.textContent = '저장 중…';
+      const who = (entry && entry.name) || (entry && entry.role === 'master' ? '마스터' : (access && access.name) || '마스터');
+      const sub = { type: 'worship-conti-submission', v: 1, createdAt: new Date().toISOString(),
+        from: { name: who, login: (access && access.login) || '' }, songEdits: [{ songId, flow: val }],
+        message: `${s.title} 기본 송폼 고침` };
+      let ok = false, msg = '';
+      if (MODE !== 'team') {
+        const r = await fetch('/api/import', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ submission: sub, deploy: false }) }).catch(() => null);
+        ok = !!(r && r.ok); msg = ok ? '기본 송폼을 고쳤어요 (팀 사이트 반영은 관리에서)' : '저장하지 못했어요';
+      } else {
+        ok = await uploadInbox(sub);
+        msg = ok ? '✅ 기본 송폼을 보냈어요. 1~2분 뒤 팀 사이트에 반영돼요' : '보내지 못했어요. 인터넷 연결을 확인해 주세요';
+      }
+      if (!ok) { btn.disabled = false; btn.textContent = '저장'; return toast(msg); }
+      s.flow = val;
+      openSong(songId, key); render(); toast(msg);
+    } });
 }
 function mutate(fn) {
   const sl = structuredClone(currentSetlist());
@@ -1526,6 +1558,7 @@ document.addEventListener('click', async (e) => {
     case 'rm': mutate((sl) => sl.songs.splice(+i, 1)); break;
     case 'worship': openWorship(currentSetlist()); break;
     case 'flow-edit': openFlowEditor(+i); break;
+    case 'base-flow': openBaseFlowEditor(id, key); break;
     case 'new-song': openNewSong(); break;
     case 'bulk': openBulk(); break;
     case 'tok-web': {
