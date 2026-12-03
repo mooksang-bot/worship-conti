@@ -375,3 +375,8 @@ span.sf { display: inline-flex; }
 #worship .w-sheet .score-band { border: 0; border-bottom: 2px solid #ddd; border-radius: 0; font-size: clamp(20px, 3.6vw, 34px); flex: none; }
 #worship.fit-screen .w-sheet img { min-height: 0; flex: 1 1 auto; }
 #worship.fit-width .w-sheet { width: 100%; max-height: none; }
+
+.score-band.editable { cursor: pointer; position: relative; }
+.score-band.editable:hover { background: #fffbe6; }
+.score-band .fadd { color: #999; font-size: 16px; font-weight: 400; }
+.score-band .fpen { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 14px; opacity: .55; }

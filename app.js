@@ -392,7 +392,9 @@ const FLOW_INTRO = /^(int|intro|interlude|inter|인트로|전주|간주)\s*\d*\s
 const FLOW_SEC = /^[A-Da-d0-9:.,\s×xX()절]+$/;
 function flowCls(p) { if (FLOW_INTRO.test(p)) return 'fr'; if (FLOW_SEC.test(p) && /[A-D]/i.test(p)) return 'fg'; return 'fb'; }
 // 악보 맨 위에 붙이는 송폼 띠 (악보 그림은 가리지 않음)
-const bandHTML = (flow, tag) => (flow ? `<div class="score-band sf">${flowHTML(flow)}${tag ? `<span class="fown">${tag}</span>` : ''}</div>` : '');
+// attrs가 있으면 (편집 가능) 띠를 눌러 바로 송폼 입력 창이 열림
+const bandHTML = (flow, tag, attrs) => (flow || attrs
+  ? `<div class="score-band sf${attrs ? ' editable' : ''}" ${attrs || ''} ${attrs ? 'role="button" title="눌러서 송폼 고치기"' : ''}>${flow ? flowHTML(flow) : '<span class="fadd">＋ 여기를 눌러 송폼 넣기</span>'}${tag ? `<span class="fown">${tag}</span>` : ''}${attrs && flow ? '<span class="fpen">✏️</span>' : ''}</div>` : '');
 function flowHTML(flow) {
   const parts = String(flow || '').split('~').map((p) => p.trim()).filter(Boolean);
   return parts.map((p, i) => `<span class="fseg ${flowCls(p)}">${esc(p)}${i < parts.length - 1 ? '<i class="fsep">~</i>' : ''}</span>`).join('');
@@ -521,7 +523,7 @@ function openSong(songId, key) {
       ${canEdit() ? `<button class="btn primary" data-act="add-to" data-id="${s.id}" data-key="${esc(v.key || '')}">＋ 콘티에 추가</button>` : ''}
       ${ytId(s.youtube) ? `<button class="btn yt" data-act="yt" data-id="${s.id}">▶ 유튜브</button>` : ''}
     </div>
-    ${v.files.length ? `<div class="scores">${v.files.map((f, k) => `<div class="sheet-wrap">${k === 0 ? bandHTML(flow) : ''}<img data-src="${esc(f)}" alt="${esc(s.title)} 악보"></div>`).join('')}</div>`
+    ${v.files.length ? `<div class="scores">${v.files.map((f, k) => `<div class="sheet-wrap">${k === 0 ? bandHTML(flow, '', canEdit() ? `data-act="base-flow" data-id="${s.id}" data-key="${esc(v.key || '')}"` : '') : ''}<img data-src="${esc(f)}" alt="${esc(s.title)} 악보"></div>`).join('')}</div>`
       : `<div class="noscore">아직 악보 파일이 없어요${scoreSearch(s.title, v.key)}${canEdit() ? '<p class="sub" style="margin:8px 0 0;font-size:13px">찾은 악보를 사진으로 저장한 뒤 <b>악보함 → ＋ 새 곡 · 악보 올리기</b>로 올려 주세요</p>' : ''}</div>`}`);
 }
 
@@ -1194,7 +1196,7 @@ function renderSetlist(id) {
         ${it.note ? `<div class="memo">📝 ${esc(it.note)}</div>` : ''}
         ${keyChanged ? `<div class="memo">※ ${esc(it.key)} 키 악보가 없어 ${esc(v.key)} 악보를 보여줘요</div>${scoreSearch(s.title, it.key, true)}` : ''}
         ${editRow}
-        ${files.length ? `<div class="scores">${files.map((f, k) => `<div class="sheet-wrap">${k === 0 ? bandHTML(flow, it.flow ? '이 콘티 송폼' : '') : ''}<img loading="lazy" data-src="${esc(f)}" alt="${esc(s.title)} 악보"></div>`).join('')}</div>`
+        ${files.length ? `<div class="scores">${files.map((f, k) => `<div class="sheet-wrap">${k === 0 ? bandHTML(flow, it.flow ? '이 콘티 송폼' : '', canEditSetlist(sl) ? `data-act="flow-edit" data-i="${i}"` : '') : ''}<img loading="lazy" data-src="${esc(f)}" alt="${esc(s.title)} 악보"></div>`).join('')}</div>`
           : `<div class="noscore">아직 악보 파일이 없어요${scoreSearch(s.title, it.key || v.key)}</div>`}
         <div class="row song-actions">
           ${ytId(it.youtube || s.youtube) ? `<button class="btn yt" data-act="yt" data-id="${s.id}" data-url="${esc(it.youtube || '')}">▶ 유튜브로 듣기</button>` : `<span class="sub" style="margin:0;font-size:13px">유튜브 링크 없음</span>`}
