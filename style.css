@@ -363,3 +363,15 @@ span.sf { display: inline-flex; }
 #worship .w-flow { font-size: 16px; display: flex; flex-wrap: wrap; align-items: baseline; }
 #worship .w-flow .w-note { color: #ccc; font-size: 13px; }
 #worship .w-noscore .f.sf { justify-content: center; font-size: 26px; }
+
+/* 악보 맨 위 송폼 띠 */
+.sheet-wrap { display: block; }
+.score-band { background: #fff; --fr: #d63c3b; --fg: #2f7a12; --fb: #1d64b0; --muted: #888;
+  justify-content: center; text-align: center; font-size: clamp(18px, 3.4vw, 30px); line-height: 1.35;
+  padding: 8px 12px; border: 1px solid var(--line); border-bottom: 2px solid #ddd; border-radius: 6px 6px 0 0; }
+.sheet-wrap .score-band + img { border-top: 0; border-radius: 0 0 6px 6px; }
+.score-band .fown { margin-left: 10px; color: #888; }
+#worship .w-sheet { display: flex; flex-direction: column; max-width: 100%; max-height: 100%; }
+#worship .w-sheet .score-band { border: 0; border-bottom: 2px solid #ddd; border-radius: 0; font-size: clamp(20px, 3.6vw, 34px); flex: none; }
+#worship.fit-screen .w-sheet img { min-height: 0; flex: 1 1 auto; }
+#worship.fit-width .w-sheet { width: 100%; max-height: none; }
