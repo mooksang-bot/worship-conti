@@ -415,3 +415,24 @@ span.sf { display: inline-flex; }
 .ov-inp { width: 100%; height: 100%; min-height: 1.4em; border: 0; outline: 2px solid #f5a623; background: #fffbe6; color: #1d1b16;
   font: inherit; font-size: inherit; font-weight: 700; text-align: center; padding: 0 4px; border-radius: 4px; }
 .flow-ov { justify-content: safe center; }
+
+/* 악보 위 큰 빨간 구간 표시 (A·B·C·1.·2.) */
+.score-mark { position: absolute; transform: translate(-50%, -50%); color: #e0201b; font-weight: 900; line-height: 1;
+  white-space: nowrap; pointer-events: none; font-family: Georgia, 'Times New Roman', serif;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
+.fe-page .score-mark { pointer-events: auto; cursor: move; touch-action: none; padding: 0 .08em; border-radius: 4px; }
+.fe-page .score-mark:hover { outline: 2px dashed #f5a623; }
+.fe-page .score-mark.sel { outline: 2px solid #f5a623; background: rgba(255, 246, 200, .55); }
+.fe-page.placing { cursor: crosshair; outline: 3px solid #e0201b; touch-action: none; }
+.fe-page.placing img { pointer-events: none; }
+.fe-marks { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.fe-mhead { font-weight: 700; margin-bottom: 6px; }
+.fe-mhead .sub { font-weight: 400; font-size: 12px; margin: 0; display: inline; }
+.fe-mk { color: #e0201b; font-weight: 800; min-width: 38px; }
+.fe-mk.on { background: #e0201b; color: #fff; border-color: #e0201b; }
+.fe-mhelp { font-size: 12px; margin: 6px 0 0; }
+.fe-size { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 8px; flex-wrap: wrap; }
+.fe-size > span { font-size: 13px; margin-right: auto; }
+.fe-size button { min-width: 40px; font-size: 18px; font-weight: 700; }
+.fe-fsv { min-width: 44px; text-align: center; }
+.fe-size[hidden] { display: none !important; }
