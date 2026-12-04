@@ -402,7 +402,7 @@ const ovHTML = (flow, box, attrs) => (box && flow
 function sheetHTML(f, k, o) {
   const useOv = k === 0 && o.box && o.flow;
   const band = k === 0 && !useOv ? bandHTML(o.flow, o.tag, o.attrs) : '';
-  return `<div class="sheet-wrap">${band}<div class="sheet-img"><img ${o.lazy ? 'loading="lazy" ' : ''}data-src="${esc(f)}" alt="${esc(o.title)} 악보">${useOv ? ovHTML(o.flow, o.box, o.attrs) : ''}</div></div>`;
+  return `<div class="sheet-wrap">${band}<div class="sheet-img" ${o.zoom ? `${o.zoom} data-k="${k}" title="눌러서 한 화면에 크게 보기"` : ''}><img ${o.lazy ? 'loading="lazy" ' : ''}data-src="${esc(f)}" alt="${esc(o.title)} 악보">${useOv ? ovHTML(o.flow, o.box, o.attrs) : ''}</div></div>`;
 }
 function layoutOv(ov) {
   const img = ov.parentElement && ov.parentElement.querySelector('img');
@@ -597,7 +597,7 @@ function openSong(songId, key) {
       ${canEdit() ? `<button class="btn primary" data-act="add-to" data-id="${s.id}" data-key="${esc(v.key || '')}">＋ 콘티에 추가</button>` : ''}
       ${ytId(s.youtube) ? `<button class="btn yt" data-act="yt" data-id="${s.id}">▶ 유튜브</button>` : ''}
     </div>
-    ${v.files.length ? `<div class="scores">${v.files.map((f, k) => sheetHTML(f, k, { flow, box: boxOf(v), title: s.title, attrs: canEdit() ? `data-act="base-flow" data-id="${s.id}" data-key="${esc(v.key || '')}"` : '' })).join('')}</div>`
+    ${v.files.length ? `<div class="scores">${v.files.map((f, k) => sheetHTML(f, k, { flow, box: boxOf(v), title: s.title, zoom: `data-act="zoom" data-id="${s.id}" data-key="${esc(v.key || '')}"`, attrs: canEdit() ? `data-act="base-flow" data-id="${s.id}" data-key="${esc(v.key || '')}"` : '' })).join('')}</div>`
       : `<div class="noscore">아직 악보 파일이 없어요${scoreSearch(s.title, v.key)}${canEdit() ? '<p class="sub" style="margin:8px 0 0;font-size:13px">찾은 악보를 사진으로 저장한 뒤 <b>악보함 → ＋ 새 곡 · 악보 올리기</b>로 올려 주세요</p>' : ''}</div>`}`);
 }
 
@@ -1024,7 +1024,8 @@ async function previewImport(file, preset, inboxId) {
 
 /* ---------- 예배 모드 (전체화면 악보 넘기기) ---------- */
 let wm = null; // { pages, i, fit, hud, lock }
-function openWorship(sl) {
+// start: 처음 보여줄 곡 번호와 그 곡의 쪽 번호 (악보를 눌러 열 때)
+function openWorship(sl, startSong = 0, startPage = 0) {
   if (!sl || !sl.songs.length) return;
   const pages = [];
   sl.songs.forEach((it, si) => {
@@ -1051,7 +1052,7 @@ function openWorship(sl) {
     <div class="w-next"></div>`;
   document.body.appendChild(el);
   document.body.style.overflow = 'hidden';
-  wm = { el, pages, titles, i: 0, fit: innerWidth < 600 ? 'width' : 'screen', hud: true, lock: null };
+  wm = { el, pages, titles, i: 0, fit: 'screen', hud: true, lock: null }; // 핸드폰·아이패드도 처음엔 악보 한 장이 한 화면에 다 보이게
   el.classList.add('fit-' + wm.fit);
   // 전체화면 + 화면 꺼짐 방지 (지원하는 기기에서만)
   try { const r = document.documentElement.requestFullscreen; if (r) document.documentElement.requestFullscreen().catch(() => {}); } catch {}
@@ -1062,7 +1063,8 @@ function openWorship(sl) {
     const dx = e.changedTouches[0].clientX - wm.tx, dy = e.changedTouches[0].clientY - wm.ty;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { wm.swiped = true; go(dx < 0 ? 1 : -1); }
   }, { passive: true });
-  showPage(0);
+  const st = pages.findIndex((pg) => pg.si === startSong && pg.pi === startPage);
+  showPage(st >= 0 ? st : Math.max(0, pages.findIndex((pg) => pg.si === startSong)));
 }
 async function keepAwake() {
   try { if ('wakeLock' in navigator) wm.lock = await navigator.wakeLock.request('screen'); } catch {}
@@ -1073,7 +1075,7 @@ function closeWorship() {
   try { wm.lock && wm.lock.release(); } catch {}
   try { if (document.fullscreenElement) document.exitFullscreen(); } catch {}
   wm.el.remove(); wm = null;
-  document.body.style.overflow = '';
+  document.body.style.overflow = $('#modal').hidden ? '' : 'hidden'; // 곡 창에서 열었으면 곡 창은 그대로
 }
 function go(d) { if (wm) showPage(Math.max(0, Math.min(wm.pages.length - 1, wm.i + d))); }
 function showPage(k) {
@@ -1106,6 +1108,7 @@ function onWorshipClick(e) {
       wm.el.classList.remove('fit-' + wm.fit);
       wm.fit = wm.fit === 'screen' ? 'width' : 'screen';
       wm.el.classList.add('fit-' + wm.fit);
+      requestAnimationFrame(layoutAllOv);
     }
     return;
   }
@@ -1271,7 +1274,7 @@ function renderSetlist(id) {
         ${it.note ? `<div class="memo">📝 ${esc(it.note)}</div>` : ''}
         ${keyChanged ? `<div class="memo">※ ${esc(it.key)} 키 악보가 없어 ${esc(v.key)} 악보를 보여줘요</div>${scoreSearch(s.title, it.key, true)}` : ''}
         ${editRow}
-        ${files.length ? `<div class="scores">${files.map((f, k) => sheetHTML(f, k, { flow, box: boxOf(v), title: s.title, lazy: true, tag: it.flow ? '이 콘티 송폼' : '', attrs: canEditSetlist(sl) ? `data-act="flow-edit" data-i="${i}"` : '' })).join('')}</div>`
+        ${files.length ? `<div class="scores">${files.map((f, k) => sheetHTML(f, k, { flow, box: boxOf(v), title: s.title, lazy: true, zoom: `data-act="zoom" data-i="${i}"`, tag: it.flow ? '이 콘티 송폼' : '', attrs: canEditSetlist(sl) ? `data-act="flow-edit" data-i="${i}"` : '' })).join('')}</div>`
           : `<div class="noscore">아직 악보 파일이 없어요${scoreSearch(s.title, it.key || v.key)}</div>`}
         <div class="row song-actions">
           ${ytId(it.youtube || s.youtube) ? `<button class="btn yt" data-act="yt" data-id="${s.id}" data-url="${esc(it.youtube || '')}">▶ 유튜브로 듣기</button>` : `<span class="sub" style="margin:0;font-size:13px">유튜브 링크 없음</span>`}
@@ -1701,6 +1704,10 @@ document.addEventListener('click', async (e) => {
     case 'rm': mutate((sl) => sl.songs.splice(+i, 1)); break;
     case 'worship': openWorship(currentSetlist()); break;
     case 'flow-edit': openFlowEditor(+i); break;
+    case 'zoom': // 악보를 누르면 한 화면에 맞춰 크게 (예배 모드 화면)
+      if (i !== undefined) openWorship(currentSetlist(), +i, +el.dataset.k);
+      else openWorship({ songs: [{ songId: id, key }] }, 0, +el.dataset.k);
+      break;
     case 'base-flow': openBaseFlowEditor(id, key); break;
     case 'new-song': openNewSong(); break;
     case 'bulk': openBulk(); break;
