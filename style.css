@@ -369,11 +369,12 @@ span.sf { display: inline-flex; }
 .score-band { background: #fff; --fr: #d63c3b; --fg: #2f7a12; --fb: #1d64b0; --muted: #888;
   justify-content: center; text-align: center; font-size: clamp(18px, 3.4vw, 30px); line-height: 1.35;
   padding: 8px 12px; border: 1px solid var(--line); border-bottom: 2px solid #ddd; border-radius: 6px 6px 0 0; }
-.sheet-wrap .score-band + img { border-top: 0; border-radius: 0 0 6px 6px; }
+.sheet-wrap .score-band + .sheet-img img { border-top: 0; border-radius: 0 0 6px 6px; }
 .score-band .fown { margin-left: 10px; color: #888; }
 #worship .w-sheet { display: flex; flex-direction: column; max-width: 100%; max-height: 100%; }
 #worship .w-sheet .score-band { border: 0; border-bottom: 2px solid #ddd; border-radius: 0; font-size: clamp(20px, 3.6vw, 34px); flex: none; }
-#worship.fit-screen .w-sheet img { min-height: 0; flex: 1 1 auto; }
+#worship.fit-screen .w-sheet .sheet-img { min-height: 0; flex: 1 1 auto; display: flex; justify-content: center; }
+#worship.fit-screen .w-sheet .sheet-img img { max-width: 100%; max-height: 100%; }
 #worship.fit-width .w-sheet { width: 100%; max-height: none; }
 
 .score-band.editable { cursor: pointer; position: relative; }
@@ -394,3 +395,17 @@ span.sf { display: inline-flex; }
   .fe-left, .fe-right { overflow: visible; }
   .fe-right { padding-right: 0; }
 }
+
+/* 악보 속 송폼 자리 (예전 손글씨 송폼을 덮고 새 송폼을 씀) */
+.sheet-img { position: relative; }
+.flow-ov { position: absolute; background: #fff; display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  overflow: hidden; line-height: 1.1; --fr: #d63c3b; --fg: #2f7a12; --fb: #1d64b0; --muted: #888; font-weight: 700; }
+.flow-ov.editable { cursor: pointer; }
+.flow-ov.editable:hover { background: #fffbe6; }
+.flow-ov .fadd { color: #aaa; font-weight: 400; }
+.fe-ov { outline: 2px dashed #f5a623; }
+.fe-pick.picking { cursor: crosshair; outline: 3px solid #f5a623; touch-action: none; }
+.fe-pick.picking img { pointer-events: none; }
+.fe-boxrow { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px; }
+.fe-boxhelp { font-size: 12px; margin: 2px 0 0; width: 100%; }
+.flow-ov[hidden], .score-band[hidden], .fe-boxrow [hidden] { display: none !important; }

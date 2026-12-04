@@ -395,6 +395,31 @@ function flowCls(p) { if (FLOW_INTRO.test(p)) return 'fr'; if (FLOW_SEC.test(p) 
 // attrs가 있으면 (편집 가능) 띠를 눌러 바로 송폼 입력 창이 열림
 const bandHTML = (flow, tag, attrs) => (flow || attrs
   ? `<div class="score-band sf${attrs ? ' editable' : ''}" ${attrs || ''} ${attrs ? 'role="button" title="눌러서 송폼 고치기"' : ''}>${flow ? flowHTML(flow) : '<span class="fadd">＋ 여기를 눌러 송폼 넣기</span>'}${tag ? `<span class="fown">${tag}</span>` : ''}${attrs && flow ? '<span class="fpen">✏️</span>' : ''}</div>` : '');
+// 악보 속 '송폼 자리'(flowBox: 그림 크기에 대한 비율 x,y,w,h)를 정해 둔 곡은 그 자리를 흰 바탕으로 덮고 입력한 송폼을 씀
+const boxOf = (v) => (v && v.flowBox) || null;
+const ovHTML = (flow, box, attrs) => (box && flow
+  ? `<div class="flow-ov sf${attrs ? ' editable' : ''}" data-box="${[box.x, box.y, box.w, box.h].join(',')}" ${attrs || ''}>${flowHTML(flow)}</div>` : '');
+function sheetHTML(f, k, o) {
+  const useOv = k === 0 && o.box && o.flow;
+  const band = k === 0 && !useOv ? bandHTML(o.flow, o.tag, o.attrs) : '';
+  return `<div class="sheet-wrap">${band}<div class="sheet-img"><img ${o.lazy ? 'loading="lazy" ' : ''}data-src="${esc(f)}" alt="${esc(o.title)} 악보">${useOv ? ovHTML(o.flow, o.box, o.attrs) : ''}</div></div>`;
+}
+function layoutOv(ov) {
+  const img = ov.parentElement && ov.parentElement.querySelector('img');
+  if (!img || !img.naturalWidth || !img.clientWidth) return;
+  const [x, y, w, h] = ov.dataset.box.split(',').map(Number);
+  const cw = img.clientWidth, ch = img.clientHeight;
+  const sc = Math.min(cw / img.naturalWidth, ch / img.naturalHeight); // object-fit: contain 여백까지 계산
+  const rw = img.naturalWidth * sc, rh = img.naturalHeight * sc;
+  const ox = img.offsetLeft + (cw - rw) / 2, oy = img.offsetTop + (ch - rh) / 2;
+  Object.assign(ov.style, { left: `${ox + x * rw}px`, top: `${oy + y * rh}px`, width: `${w * rw}px`, height: `${h * rh}px` });
+  let fs = Math.max(8, h * rh * 0.72);
+  ov.style.fontSize = `${fs}px`;
+  for (let n = 0; n < 30 && fs > 8 && (ov.scrollWidth > ov.clientWidth + 1 || ov.scrollHeight > ov.clientHeight + 1); n++) { fs *= 0.9; ov.style.fontSize = `${fs}px`; }
+}
+const layoutAllOv = () => document.querySelectorAll('.flow-ov').forEach(layoutOv);
+document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG' && e.target.parentElement) e.target.parentElement.querySelectorAll('.flow-ov').forEach(layoutOv); }, true);
+addEventListener('resize', layoutAllOv);
 function flowHTML(flow) {
   const parts = String(flow || '').split('~').map((p) => p.trim()).filter(Boolean);
   return parts.map((p, i) => `<span class="fseg ${flowCls(p)}">${esc(p)}${i < parts.length - 1 ? '<i class="fsep">~</i>' : ''}</span>`).join('');
@@ -523,7 +548,7 @@ function openSong(songId, key) {
       ${canEdit() ? `<button class="btn primary" data-act="add-to" data-id="${s.id}" data-key="${esc(v.key || '')}">＋ 콘티에 추가</button>` : ''}
       ${ytId(s.youtube) ? `<button class="btn yt" data-act="yt" data-id="${s.id}">▶ 유튜브</button>` : ''}
     </div>
-    ${v.files.length ? `<div class="scores">${v.files.map((f, k) => `<div class="sheet-wrap">${k === 0 ? bandHTML(flow, '', canEdit() ? `data-act="base-flow" data-id="${s.id}" data-key="${esc(v.key || '')}"` : '') : ''}<img data-src="${esc(f)}" alt="${esc(s.title)} 악보"></div>`).join('')}</div>`
+    ${v.files.length ? `<div class="scores">${v.files.map((f, k) => sheetHTML(f, k, { flow, box: boxOf(v), title: s.title, attrs: canEdit() ? `data-act="base-flow" data-id="${s.id}" data-key="${esc(v.key || '')}"` : '' })).join('')}</div>`
       : `<div class="noscore">아직 악보 파일이 없어요${scoreSearch(s.title, v.key)}${canEdit() ? '<p class="sub" style="margin:8px 0 0;font-size:13px">찾은 악보를 사진으로 저장한 뒤 <b>악보함 → ＋ 새 곡 · 악보 올리기</b>로 올려 주세요</p>' : ''}</div>`}`);
 }
 
@@ -957,7 +982,7 @@ function openWorship(sl) {
     const s = songMap[it.songId];
     if (!s) return;
     const v = versionOf(s, it.key);
-    const meta = { si, title: s.title, key: it.key || v.key, flow: it.flow || v.flow || s.flow, note: it.note, link: it.linkNext };
+    const meta = { si, title: s.title, key: it.key || v.key, box: boxOf(v), flow: it.flow || v.flow || s.flow, note: it.note, link: it.linkNext };
     if (v.files.length) v.files.forEach((f, pi) => pages.push({ ...meta, file: f, pi, pn: v.files.length }));
     else pages.push({ ...meta, file: null, pi: 0, pn: 1 });
   });
@@ -972,7 +997,7 @@ function openWorship(sl) {
       <div class="w-flow"></div>
     </div>
     <div class="w-stage">${pages.map((pg, k) => `<div class="w-page" data-k="${k}" hidden>${pg.file
-        ? `<div class="w-sheet">${pg.pi === 0 ? bandHTML(pg.flow) : ''}<img data-watch="1" data-src="${esc(pg.file)}" alt="${esc(pg.title)} 악보"></div>`
+        ? `<div class="w-sheet">${pg.pi === 0 && !(pg.box && pg.flow) ? bandHTML(pg.flow) : ''}<div class="sheet-img"><img data-watch="1" data-src="${esc(pg.file)}" alt="${esc(pg.title)} 악보">${pg.pi === 0 ? ovHTML(pg.flow, pg.box) : ''}</div></div>`
         : `<div class="w-noscore"><div class="t">${esc(pg.title)}</div><div class="k">${esc(pg.key || '')}</div><div class="f sf">${pg.flow ? flowHTML(pg.flow) : '악보 없음'}</div>${scoreSearch(pg.title, pg.key)}</div>`}</div>`).join('')}</div>
     <div class="w-next"></div>`;
   document.body.appendChild(el);
@@ -1016,6 +1041,7 @@ function showPage(k) {
   const pg = pages[k];
   el.querySelector('.w-pos').textContent = `${pg.si + 1}/${wm.titles.length}`;
   el.querySelector('.w-title').innerHTML = `${esc(pg.title)} ${keyBadge(pg.key)}${pg.pn > 1 ? ` <small>${pg.pi + 1}/${pg.pn}쪽</small>` : ''}`;
+  cur.querySelectorAll('.flow-ov').forEach(layoutOv);
   el.querySelector('.w-flow').innerHTML = (pg.flow ? `<span class="sf">${flowHTML(pg.flow)}</span>` : '') + (pg.note ? `<span class="w-note">${pg.flow ? '  ·  ' : ''}${esc(pg.note)}</span>` : '');
   const nextSong = wm.titles[pg.si + 1];
   const lastPageOfSong = pg.pi === pg.pn - 1;
@@ -1196,7 +1222,7 @@ function renderSetlist(id) {
         ${it.note ? `<div class="memo">📝 ${esc(it.note)}</div>` : ''}
         ${keyChanged ? `<div class="memo">※ ${esc(it.key)} 키 악보가 없어 ${esc(v.key)} 악보를 보여줘요</div>${scoreSearch(s.title, it.key, true)}` : ''}
         ${editRow}
-        ${files.length ? `<div class="scores">${files.map((f, k) => `<div class="sheet-wrap">${k === 0 ? bandHTML(flow, it.flow ? '이 콘티 송폼' : '', canEditSetlist(sl) ? `data-act="flow-edit" data-i="${i}"` : '') : ''}<img loading="lazy" data-src="${esc(f)}" alt="${esc(s.title)} 악보"></div>`).join('')}</div>`
+        ${files.length ? `<div class="scores">${files.map((f, k) => sheetHTML(f, k, { flow, box: boxOf(v), title: s.title, lazy: true, tag: it.flow ? '이 콘티 송폼' : '', attrs: canEditSetlist(sl) ? `data-act="flow-edit" data-i="${i}"` : '' })).join('')}</div>`
           : `<div class="noscore">아직 악보 파일이 없어요${scoreSearch(s.title, it.key || v.key)}</div>`}
         <div class="row song-actions">
           ${ytId(it.youtube || s.youtube) ? `<button class="btn yt" data-act="yt" data-id="${s.id}" data-url="${esc(it.youtube || '')}">▶ 유튜브로 듣기</button>` : `<span class="sub" style="margin:0;font-size:13px">유튜브 링크 없음</span>`}
@@ -1231,7 +1257,8 @@ function currentSetlist() {
 }
 /* ---------- 송폼 입력 창 (콘티 곡마다 · 곡 기본 송폼) ---------- */
 // 넓은 화면: 왼쪽 입력 · 오른쪽 악보 전체 (송폼 띠가 입력하는 대로 바뀜) / 핸드폰: 위 입력 · 아래 악보
-function flowEditor({ heading, s, key, files, value, base, baseLabel, resetLabel, onSave }) {
+function flowEditor({ heading, s, key, files, box: box0, value, base, baseLabel, resetLabel, onSave }) {
+  let box = box0 || null;
   const btn = (t, a) => `<button class="btn small" data-fe="${a || t}">${esc(t)}</button>`;
   openModal(`<div class="fe-split"><div class="fe-left"><h1>${heading}</h1>
     <div class="sub" style="margin:0 0 10px">${esc(s.title)} ${keyBadge(key)}</div>
@@ -1241,18 +1268,53 @@ function flowEditor({ heading, s, key, files, value, base, baseLabel, resetLabel
     <div class="fe-pad">${['int', 'int4', 'int8', '~'].map((t) => btn(t)).join('')}</div>
     <div class="fe-pad">${['A', 'B', 'C', 'D', '1', '2', '3'].map((t) => btn(t)).join('')}</div>
     <div class="fe-pad">${btn('기도')}${btn('out')}${btn('⌫ 한 칸 지우기', 'back')}${btn('전체 지우기', 'clear')}</div>
+    ${(files || []).length ? `<div class="fe-boxrow"><button class="btn small" data-fe="pick">📍 악보 속 송폼 자리 정하기</button><button class="btn small" data-fe="unbox">자리 지우기</button>
+      <p class="sub fe-boxhelp">오른쪽 악보에서 손으로 적힌 송폼 위를 <b>끌어서 네모</b>를 그리면, 그 자리가 입력한 송폼으로 바뀌어요.</p></div>` : ''}
     <div class="row" style="gap:6px;margin-top:6px"><input id="fe-end" type="text" placeholder="끝맺음 가사 (예: 시온에서)" style="flex:1;min-width:0"><button class="btn small" data-fe="end">추가</button></div>
     ${base ? `<p class="sub" style="font-size:13px;margin:12px 0 0">${baseLabel}: <span class="sf">${flowHTML(base)}</span></p>` : ''}
     <div class="row" style="margin-top:16px">${resetLabel && base && value !== base ? `<button class="btn" data-fe="reset">${resetLabel}</button>` : ''}<span class="spacer"></span>
       <button class="btn" data-close>취소</button><button class="btn primary" data-fe="save">저장</button></div></div>
     <div class="fe-right">${(files || []).length
-      ? files.map((f, k) => `<div class="sheet-wrap">${k === 0 ? '<div class="score-band sf fe-band"></div>' : ''}<img data-src="${esc(f)}" alt="${esc(s.title)} 악보"></div>`).join('')
+      ? files.map((f, k) => `<div class="sheet-wrap">${k === 0 ? '<div class="score-band sf fe-band"></div>' : ''}<div class="sheet-img${k === 0 ? ' fe-pick' : ''}"><img draggable="false" data-src="${esc(f)}" alt="${esc(s.title)} 악보">${k === 0 ? '<div class="flow-ov sf fe-ov" hidden></div>' : ''}</div></div>`).join('')
       : `<div class="noscore">아직 악보 파일이 없어요</div>`}</div></div>`, 'fe-wide');
   const inp = $('#fe-inp'), out = $('.fe-out'), band = $('.fe-band');
   const draw = () => {
     out.innerHTML = flowHTML(inp.value) || '<span class="sub" style="margin:0">아직 송폼이 없어요</span>';
-    if (band) band.innerHTML = flowHTML(inp.value) || '<span class="fadd">송폼을 입력하면 여기에 보여요</span>';
+    if (band) {
+      band.innerHTML = flowHTML(inp.value) || '<span class="fadd">송폼을 입력하면 여기에 보여요</span>';
+      band.hidden = !!box;
+    }
+    if (ov) {
+      ov.hidden = !box;
+      if (box) { ov.dataset.box = [box.x, box.y, box.w, box.h].join(','); ov.innerHTML = flowHTML(inp.value) || '<span class="fadd">송폼</span>'; layoutOv(ov); }
+    }
+    const ub = $('[data-fe="unbox"]'); if (ub) ub.hidden = !box;
   };
+  const ov = $('.fe-ov'), pickArea = $('.fe-pick');
+  // 악보 위를 끌어서 '송폼 자리' 네모 그리기
+  if (pickArea) {
+    const img = pickArea.querySelector('img');
+    img.addEventListener('load', () => draw());
+    let st = null;
+    const frac = (e) => { const r = img.getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }; };
+    pickArea.addEventListener('pointerdown', (e) => {
+      if (!pickArea.classList.contains('picking')) return;
+      e.preventDefault(); st = frac(e); pickArea.setPointerCapture(e.pointerId);
+    });
+    pickArea.addEventListener('pointermove', (e) => {
+      if (!st) return;
+      const p = frac(e);
+      box = { x: Math.min(st.x, p.x), y: Math.min(st.y, p.y), w: Math.abs(p.x - st.x), h: Math.abs(p.y - st.y) };
+      draw();
+    });
+    pickArea.addEventListener('pointerup', () => {
+      if (!st) return;
+      st = null; pickArea.classList.remove('picking');
+      if (!box || box.w < 0.03 || box.h < 0.01) { box = box0 || null; toast('네모를 조금 더 크게 그려 주세요'); }
+      else box = Object.fromEntries(Object.entries(box).map(([k2, n]) => [k2, Math.round(n * 10000) / 10000]));
+      draw();
+    });
+  }
   const add = (t) => {
     let val = inp.value.replace(/\s+$/, '');
     if (t === '~') val = val.endsWith('~') ? val : val + '~';
@@ -1265,7 +1327,9 @@ function flowEditor({ heading, s, key, files, value, base, baseLabel, resetLabel
     const b = e.target.closest('[data-fe]');
     if (!b) return;
     const a = b.dataset.fe;
-    if (a === 'save') return onSave(inp.value.trim().replace(/\s*~\s*/g, '~').replace(/^~+|~+$/g, ''), b);
+    if (a === 'save') return onSave(inp.value.trim().replace(/\s*~\s*/g, '~').replace(/^~+|~+$/g, ''), b, box, JSON.stringify(box) !== JSON.stringify(box0 || null));
+    if (a === 'pick') { pickArea.classList.add('picking'); pickArea.scrollIntoView({ block: 'start', behavior: 'smooth' }); return toast('악보에서 송폼이 적힌 곳을 끌어서 네모를 그려 주세요'); }
+    if (a === 'unbox') { box = null; return draw(); }
     if (a === 'reset') { inp.value = base; return draw(); }
     if (a === 'clear') { inp.value = ''; return draw(); }
     if (a === 'back') { const m = inp.value.match(/(~?int\d*|[\s\S])$/i); inp.value = m ? inp.value.slice(0, -m[0].length) : ''; return draw(); }
@@ -1281,39 +1345,51 @@ function openFlowEditor(i) {
   if (!s) return;
   const v = versionOf(s, it.key);
   const base = v.flow || s.flow || '';
-  flowEditor({ heading: '🎵 송폼 입력 (이 콘티)', s, key: it.key || v.key, files: v.files, value: it.flow || base, base, baseLabel: '곡 기본 송폼', resetLabel: '기본 송폼으로',
-    onSave: (val) => {
+  flowEditor({ heading: '🎵 송폼 입력 (이 콘티)', s, key: it.key || v.key, files: v.files, box: boxOf(v), value: it.flow || base, base, baseLabel: '곡 기본 송폼', resetLabel: '기본 송폼으로',
+    onSave: async (val, btn, box, boxChanged) => {
+      if (boxChanged) {
+        btn.disabled = true; btn.textContent = '저장 중…';
+        const r = await sendSongEdit(s, { songId: s.id, key: v.key, flowBox: box }, '송폼 자리');
+        if (!r.ok) { btn.disabled = false; btn.textContent = '저장'; return toast(r.msg); }
+        if (box) v.flowBox = box; else delete v.flowBox;
+      }
       closeModal();
       mutate((x) => { if (val && val !== base) x.songs[i].flow = val; else delete x.songs[i].flow; });
-      toast('송폼을 저장했어요');
+      toast(boxChanged ? '송폼과 송폼 자리를 저장했어요' : '송폼을 저장했어요');
     } });
 }
 // 곡의 기본 송폼 고치기: 마스터 컴퓨터는 바로 저장, 팀 사이트(인도자·마스터)는 보관함으로 보내 자동 반영
+// 곡 정보 고치기 (기본 송폼·송폼 자리): 마스터 컴퓨터는 바로 저장, 팀 사이트는 보관함으로 보내 자동 반영
+async function sendSongEdit(s, edit, label) {
+  const who = (entry && entry.name) || (entry && entry.role === 'master' ? '마스터' : (access && access.name) || '마스터');
+  const sub = { type: 'worship-conti-submission', v: 1, createdAt: new Date().toISOString(),
+    from: { name: who, login: (access && access.login) || '' }, songEdits: [edit], message: `${s.title} ${label} 고침` };
+  if (MODE !== 'team') {
+    const r = await fetch('/api/import', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ submission: sub, deploy: false }) }).catch(() => null);
+    const ok = !!(r && r.ok);
+    return { ok, msg: ok ? `${label}을 고쳤어요 (팀 사이트 반영은 관리에서)` : '저장하지 못했어요' };
+  }
+  const ok = await uploadInbox(sub);
+  return { ok, msg: ok ? `✅ ${label}을 보냈어요. 1~2분 뒤 팀 사이트에 반영돼요` : '보내지 못했어요. 인터넷 연결을 확인해 주세요' };
+}
 function openBaseFlowEditor(songId, key) {
   const s = songMap[songId];
   if (!s) return;
   const v = versionOf(s, key);
   const cur = s.flow || '';
-  flowEditor({ heading: '🎵 곡 기본 송폼 고치기', s, key: v.key, files: v.files, value: cur, base: cur, baseLabel: '지금 기본 송폼', resetLabel: '처음대로',
-    onSave: async (val, btn) => {
-      if (val === cur) { closeModal(); return toast('바뀐 내용이 없어요'); }
+  flowEditor({ heading: '🎵 곡 기본 송폼 고치기', s, key: v.key, files: v.files, box: boxOf(v), value: cur, base: cur, baseLabel: '지금 기본 송폼', resetLabel: '처음대로',
+    onSave: async (val, btn, box, boxChanged) => {
+      if (val === cur && !boxChanged) { closeModal(); return toast('바뀐 내용이 없어요'); }
       btn.disabled = true; btn.textContent = '저장 중…';
-      const who = (entry && entry.name) || (entry && entry.role === 'master' ? '마스터' : (access && access.name) || '마스터');
-      const sub = { type: 'worship-conti-submission', v: 1, createdAt: new Date().toISOString(),
-        from: { name: who, login: (access && access.login) || '' }, songEdits: [{ songId, flow: val }],
-        message: `${s.title} 기본 송폼 고침` };
-      let ok = false, msg = '';
-      if (MODE !== 'team') {
-        const r = await fetch('/api/import', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ submission: sub, deploy: false }) }).catch(() => null);
-        ok = !!(r && r.ok); msg = ok ? '기본 송폼을 고쳤어요 (팀 사이트 반영은 관리에서)' : '저장하지 못했어요';
-      } else {
-        ok = await uploadInbox(sub);
-        msg = ok ? '✅ 기본 송폼을 보냈어요. 1~2분 뒤 팀 사이트에 반영돼요' : '보내지 못했어요. 인터넷 연결을 확인해 주세요';
-      }
-      if (!ok) { btn.disabled = false; btn.textContent = '저장'; return toast(msg); }
+      const edit = { songId, key: v.key };
+      if (val !== cur) edit.flow = val;
+      if (boxChanged) edit.flowBox = box;
+      const r = await sendSongEdit(s, edit, val !== cur ? '기본 송폼' : '송폼 자리');
+      if (!r.ok) { btn.disabled = false; btn.textContent = '저장'; return toast(r.msg); }
       s.flow = val;
-      openSong(songId, key); render(); toast(msg);
+      if (boxChanged) { if (box) v.flowBox = box; else delete v.flowBox; }
+      openSong(songId, key); render(); toast(r.msg);
     } });
 }
 function mutate(fn) {
