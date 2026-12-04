@@ -609,6 +609,7 @@ function openModal(html, narrow) {
 function closeModal() {
   const m = $('#modal');
   m.hidden = true; m.innerHTML = '';
+  document.querySelectorAll('.fe-brush').forEach((n) => n.remove());
   document.body.style.overflow = '';
 }
 $('#modal').addEventListener('click', (e) => {
@@ -1461,6 +1462,7 @@ function flowEditor({ heading, s, key, files, box: box0, art: art0, value, base,
     n._s = list; layoutOv(n);
   };
   // 지우개 동그라미 (마우스를 따라다님)
+  document.querySelectorAll('.fe-brush').forEach((n) => n.remove());
   const ring = document.createElement('div');
   ring.className = 'fe-brush'; ring.hidden = true; document.body.appendChild(ring);
   const showRing = (pg, e) => {
@@ -1469,7 +1471,6 @@ function flowEditor({ heading, s, key, files, box: box0, art: art0, value, base,
     Object.assign(ring.style, { width: `${dia}px`, height: `${dia}px`, left: `${e.clientX}px`, top: `${e.clientY}px` });
     ring.hidden = false;
   };
-  new MutationObserver((_, ob) => { if (!document.body.contains($('.fe-split'))) { ring.remove(); ob.disconnect(); } }).observe($('#modal'), { childList: true, subtree: true });
   const drawMarks = () => {
     document.querySelectorAll('.fe-page .score-mark, .fe-page .score-cover, .fe-page .score-paint').forEach((n) => n.remove());
     document.querySelectorAll('.fe-page').forEach((pg) => drawPaint(pg));
