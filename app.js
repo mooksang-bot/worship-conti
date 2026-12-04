@@ -1387,7 +1387,7 @@ function flowEditor({ heading, s, key, files, box: box0, art: art0, value, base,
     <div class="fe-marks"><div class="fe-mhead">🧽 악보에 원래 있던 표시 지우기</div>
       <button class="btn small fe-erase" data-fe="erase">🧽 지우개 켜기</button>
       <button class="btn small" data-fe="undo">↶ 한 번 되돌리기</button><button class="btn small" data-fe="unpaint">모두 되살리기</button>
-      <p class="sub fe-mhelp">지우개를 켜면 마우스가 <b>동그라미</b>로 바뀌어요. 지울 글자 위를 <b>문지르면</b> 바로 하얗게 지워져요. 지우개가 켜져 있을 때 <b>휠을 굴리면 동그라미 크기</b>가 바뀌어요.</p></div>` : ''}
+      <p class="sub fe-mhelp">지우개를 켜면 마우스가 <b>동그라미</b>로 바뀌어요. 지울 글자 위를 <b>문지르면</b> 바로 하얗게 지워져요. 지우개가 켜져 있을 때 <b>휠을 굴리면 동그라미 크기</b>가 바뀌고, <b>오른쪽 클릭하면 지우개가 꺼져요</b>.</p></div>` : ''}
     <div class="row" style="gap:6px;margin-top:6px"><input id="fe-end" type="text" placeholder="끝맺음 가사 (예: 시온에서)" style="flex:1;min-width:0"><button class="btn small" data-fe="end">추가</button></div>
     ${base ? `<p class="sub" style="font-size:13px;margin:12px 0 0">${baseLabel}: <span class="sf">${flowHTML(base)}</span></p>` : ''}
     <div class="row" style="margin-top:16px">${resetLabel && base && value !== base ? `<button class="btn" data-fe="reset">${resetLabel}</button>` : ''}<span class="spacer"></span>
@@ -1502,7 +1502,10 @@ function flowEditor({ heading, s, key, files, box: box0, art: art0, value, base,
     const L = b.left + (r.ox - img.offsetLeft), T = b.top + (r.oy - img.offsetTop);
     return { x: r4(clamp((e.clientX - L) / r.rw, 0, 1)), y: r4(clamp((e.clientY - T) / r.rh, 0, 1)) };
   };
-  let drag = null, placedAt = 0;
+  let drag = null, placedAt = 0, offAt = 0;
+  const stopModes = () => { const was = erasing; erasing = false; armed = ''; ring.hidden = true; drawMarks(); toast(was ? '지우개를 껐어요' : '표시 넣기를 껐어요'); };
+  // 오른쪽 클릭 메뉴는 지우개를 끌 때 안 뜨게
+  if ($('.fe-right')) $('.fe-right').addEventListener('contextmenu', (e) => { if (erasing || armed || Date.now() - offAt < 800) { e.preventDefault(); if (erasing || armed) stopModes(); } });
   // 악보 확대·축소: 마우스 휠(마우스가 있는 자리를 기준으로), 확대하면 빈 곳을 끌어서 악보 움직이기
   const right = $('.fe-right');
   let zoom = 1;
@@ -1531,6 +1534,10 @@ function flowEditor({ heading, s, key, files, box: box0, art: art0, value, base,
     const img = pg.querySelector('img');
     img.addEventListener('load', drawMarks);
     pg.addEventListener('pointerdown', (e) => {
+      if (e.button === 2) { // 오른쪽 클릭: 지우개·표시 넣기 끄기
+        if (erasing || armed) { e.preventDefault(); stopModes(); offAt = Date.now(); }
+        return;
+      }
       if (pg.classList.contains('picking') || !img.naturalWidth || e.target.closest('.fe-tools button, .ov-inp')) return;
       const f = pageFrac(pg, e), grip = e.target.closest('.fe-grip'), rs = e.target.closest('.fe-rs');
       const mk = e.target.closest('.score-mark'), cv = e.target.closest('.score-cover');
