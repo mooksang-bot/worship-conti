@@ -475,3 +475,12 @@ span.sf { display: inline-flex; }
 .fe-zoombar .btn { min-width: 34px; }
 .fe-zoombar b { min-width: 44px; text-align: center; }
 .fe-page.panning { cursor: grabbing; }
+
+/* 지우개 붓: 문지른 자리는 하얗게, 마우스는 동그라미 */
+.score-paint { position: absolute; pointer-events: none; overflow: hidden; }
+.score-paint svg { display: block; overflow: hidden; }
+.score-paint path { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
+.fe-page.erasing, .fe-page.erasing * { cursor: none !important; }
+.fe-brush { position: fixed; z-index: 9999; pointer-events: none; transform: translate(-50%, -50%); border-radius: 50%;
+  border: 2px solid #2f7ad8; background: rgba(255, 255, 255, .35); box-shadow: 0 0 0 1px #fff; }
+.fe-brush[hidden] { display: none; }
