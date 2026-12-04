@@ -511,3 +511,19 @@ body.panning, body.panning * { cursor: grabbing !important; user-select: none !i
 .sb-flow { margin-left: auto; font-size: 13px; font-weight: 700; }
 .sb-none { margin-left: auto; font-size: 12px; color: var(--muted); font-weight: 400; }
 .ns-pick { cursor: pointer; }
+
+/* 네온 빛 입력창: 마우스를 올리거나 글을 쓸 때 빛남 */
+:root { --neon: #19e6ff; }
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]),
+textarea, select {
+  transition: box-shadow .25s ease, border-color .25s ease;
+}
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]):is(:hover, :focus),
+textarea:is(:hover, :focus), select:is(:hover, :focus) {
+  border-color: var(--neon) !important;
+  outline: none;
+  box-shadow: 0 0 4px var(--neon), 0 0 10px rgba(25,230,255,.55), 0 0 20px rgba(25,230,255,.3) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  input, textarea, select { transition: none; }
+}
