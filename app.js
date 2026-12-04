@@ -402,11 +402,14 @@ const ovHTML = (flow, box, attrs) => (box && flow
 // 악보 위 큰 빨간 구간 표시 (A·B·C·1.·2. …): marks = [{t, x, y(가운데, 그림 비율), s(글씨 크기, 그림 너비 비율), p(쪽)}]
 const marksOf = (v) => (v && Array.isArray(v.marks) ? v.marks : []);
 const markHTML = (m, i) => `<div class="score-mark" data-m="${m.x},${m.y},${m.s}"${i != null ? ` data-mi="${i}"` : ''}>${esc(m.t)}</div>`;
+const coversOf = (v) => (v && Array.isArray(v.covers) ? v.covers : []);
+const coverHTML = (c, i) => `<div class="score-cover" data-c="${c.x},${c.y},${c.w},${c.h}"${i != null ? ` data-ci="${i}"` : ''}></div>`;
+const coversHTML = (covers, k) => (covers || []).filter((c) => (c.p || 0) === k).map((c) => coverHTML(c)).join('');
 const marksHTML = (marks, k) => (marks || []).filter((m) => (m.p || 0) === k).map((m) => markHTML(m)).join('');
 function sheetHTML(f, k, o) {
   const useOv = k === 0 && o.box && o.flow;
   const band = k === 0 && !useOv ? bandHTML(o.flow, o.tag, o.attrs) : '';
-  return `<div class="sheet-wrap">${band}<div class="sheet-img" ${o.zoom ? `${o.zoom} data-k="${k}" title="눌러서 한 화면에 크게 보기"` : ''}><img ${o.lazy ? 'loading="lazy" ' : ''}data-src="${esc(f)}" alt="${esc(o.title)} 악보">${useOv ? ovHTML(o.flow, o.box, o.attrs) : ''}${marksHTML(o.marks, k)}</div></div>`;
+  return `<div class="sheet-wrap">${band}<div class="sheet-img" ${o.zoom ? `${o.zoom} data-k="${k}" title="눌러서 한 화면에 크게 보기"` : ''}><img ${o.lazy ? 'loading="lazy" ' : ''}data-src="${esc(f)}" alt="${esc(o.title)} 악보">${coversHTML(o.covers, k)}${useOv ? ovHTML(o.flow, o.box, o.attrs) : ''}${marksHTML(o.marks, k)}</div></div>`;
 }
 // object-fit: contain 여백까지 계산한 그림의 실제 자리
 function imgRect(img) {
@@ -421,6 +424,10 @@ function layoutOv(ov) {
   if (ov.classList.contains('score-mark')) {
     const [mx, my, ms] = ov.dataset.m.split(',').map(Number), r = imgRect(img);
     return Object.assign(ov.style, { left: `${r.ox + mx * r.rw}px`, top: `${r.oy + my * r.rh}px`, fontSize: `${Math.max(10, ms * r.rw)}px` });
+  }
+  if (ov.classList.contains('score-cover')) {
+    const [cx, cy, cw2, ch2] = ov.dataset.c.split(',').map(Number), r = imgRect(img);
+    return Object.assign(ov.style, { left: `${r.ox + cx * r.rw}px`, top: `${r.oy + cy * r.rh}px`, width: `${cw2 * r.rw}px`, height: `${ch2 * r.rh}px` });
   }
   let [x, y, w, h] = ov.dataset.box.split(',').map(Number);
   const scale = +ov.dataset.s || 1;
@@ -501,8 +508,8 @@ function detectFlowBox(img) {
   } catch {}
   return null;
 }
-const layoutAllOv = () => document.querySelectorAll('.flow-ov, .score-mark').forEach(layoutOv);
-document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG' && e.target.parentElement) e.target.parentElement.querySelectorAll('.flow-ov, .score-mark').forEach(layoutOv); }, true);
+const layoutAllOv = () => document.querySelectorAll('.flow-ov, .score-mark, .score-cover').forEach(layoutOv);
+document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG' && e.target.parentElement) e.target.parentElement.querySelectorAll('.flow-ov, .score-mark, .score-cover').forEach(layoutOv); }, true);
 addEventListener('resize', layoutAllOv);
 function flowHTML(flow) {
   const parts = String(flow || '').split('~').map((p) => p.trim()).filter(Boolean);
@@ -632,7 +639,7 @@ function openSong(songId, key) {
       ${canEdit() ? `<button class="btn primary" data-act="add-to" data-id="${s.id}" data-key="${esc(v.key || '')}">＋ 콘티에 추가</button>` : ''}
       ${ytId(s.youtube) ? `<button class="btn yt" data-act="yt" data-id="${s.id}">▶ 유튜브</button>` : ''}
     </div>
-    ${v.files.length ? `<div class="scores">${v.files.map((f, k) => sheetHTML(f, k, { flow, box: boxOf(v), marks: marksOf(v), title: s.title, zoom: `data-act="zoom" data-id="${s.id}" data-key="${esc(v.key || '')}"`, attrs: canEdit() ? `data-act="base-flow" data-id="${s.id}" data-key="${esc(v.key || '')}"` : '' })).join('')}</div>`
+    ${v.files.length ? `<div class="scores">${v.files.map((f, k) => sheetHTML(f, k, { flow, box: boxOf(v), marks: marksOf(v), covers: coversOf(v), title: s.title, zoom: `data-act="zoom" data-id="${s.id}" data-key="${esc(v.key || '')}"`, attrs: canEdit() ? `data-act="base-flow" data-id="${s.id}" data-key="${esc(v.key || '')}"` : '' })).join('')}</div>`
       : `<div class="noscore">아직 악보 파일이 없어요${scoreSearch(s.title, v.key)}${canEdit() ? '<p class="sub" style="margin:8px 0 0;font-size:13px">찾은 악보를 사진으로 저장한 뒤 <b>악보함 → ＋ 새 곡 · 악보 올리기</b>로 올려 주세요</p>' : ''}</div>`}`);
 }
 
@@ -1067,7 +1074,7 @@ function openWorship(sl, startSong = 0, startPage = 0) {
     const s = songMap[it.songId];
     if (!s) return;
     const v = versionOf(s, it.key);
-    const meta = { si, title: s.title, key: it.key || v.key, box: boxOf(v), marks: marksOf(v), flow: it.flow || v.flow || s.flow, note: it.note, link: it.linkNext };
+    const meta = { si, title: s.title, key: it.key || v.key, box: boxOf(v), marks: marksOf(v), covers: coversOf(v), flow: it.flow || v.flow || s.flow, note: it.note, link: it.linkNext };
     if (v.files.length) v.files.forEach((f, pi) => pages.push({ ...meta, file: f, pi, pn: v.files.length }));
     else pages.push({ ...meta, file: null, pi: 0, pn: 1 });
   });
@@ -1082,7 +1089,7 @@ function openWorship(sl, startSong = 0, startPage = 0) {
       <div class="w-flow"></div>
     </div>
     <div class="w-stage">${pages.map((pg, k) => `<div class="w-page" data-k="${k}" hidden>${pg.file
-        ? `<div class="w-sheet">${pg.pi === 0 && !(pg.box && pg.flow) ? bandHTML(pg.flow) : ''}<div class="sheet-img"><img data-watch="1" data-src="${esc(pg.file)}" alt="${esc(pg.title)} 악보">${pg.pi === 0 ? ovHTML(pg.flow, pg.box) : ''}${marksHTML(pg.marks, pg.pi)}</div></div>`
+        ? `<div class="w-sheet">${pg.pi === 0 && !(pg.box && pg.flow) ? bandHTML(pg.flow) : ''}<div class="sheet-img"><img data-watch="1" data-src="${esc(pg.file)}" alt="${esc(pg.title)} 악보">${coversHTML(pg.covers, pg.pi)}${pg.pi === 0 ? ovHTML(pg.flow, pg.box) : ''}${marksHTML(pg.marks, pg.pi)}</div></div>`
         : `<div class="w-noscore"><div class="t">${esc(pg.title)}</div><div class="k">${esc(pg.key || '')}</div><div class="f sf">${pg.flow ? flowHTML(pg.flow) : '악보 없음'}</div>${scoreSearch(pg.title, pg.key)}</div>`}</div>`).join('')}</div>
     <div class="w-next"></div>`;
   document.body.appendChild(el);
@@ -1127,7 +1134,7 @@ function showPage(k) {
   const pg = pages[k];
   el.querySelector('.w-pos').textContent = `${pg.si + 1}/${wm.titles.length}`;
   el.querySelector('.w-title').innerHTML = `${esc(pg.title)} ${keyBadge(pg.key)}${pg.pn > 1 ? ` <small>${pg.pi + 1}/${pg.pn}쪽</small>` : ''}`;
-  cur.querySelectorAll('.flow-ov, .score-mark').forEach(layoutOv);
+  cur.querySelectorAll('.flow-ov, .score-mark, .score-cover').forEach(layoutOv);
   el.querySelector('.w-flow').innerHTML = (pg.flow ? `<span class="sf">${flowHTML(pg.flow)}</span>` : '') + (pg.note ? `<span class="w-note">${pg.flow ? '  ·  ' : ''}${esc(pg.note)}</span>` : '');
   const nextSong = wm.titles[pg.si + 1];
   const lastPageOfSong = pg.pi === pg.pn - 1;
@@ -1309,7 +1316,7 @@ function renderSetlist(id) {
         ${it.note ? `<div class="memo">📝 ${esc(it.note)}</div>` : ''}
         ${keyChanged ? `<div class="memo">※ ${esc(it.key)} 키 악보가 없어 ${esc(v.key)} 악보를 보여줘요</div>${scoreSearch(s.title, it.key, true)}` : ''}
         ${editRow}
-        ${files.length ? `<div class="scores">${files.map((f, k) => sheetHTML(f, k, { flow, box: boxOf(v), marks: marksOf(v), title: s.title, lazy: true, zoom: `data-act="zoom" data-i="${i}"`, tag: it.flow ? '이 콘티 송폼' : '', attrs: canEditSetlist(sl) ? `data-act="flow-edit" data-i="${i}"` : '' })).join('')}</div>`
+        ${files.length ? `<div class="scores">${files.map((f, k) => sheetHTML(f, k, { flow, box: boxOf(v), marks: marksOf(v), covers: coversOf(v), title: s.title, lazy: true, zoom: `data-act="zoom" data-i="${i}"`, tag: it.flow ? '이 콘티 송폼' : '', attrs: canEditSetlist(sl) ? `data-act="flow-edit" data-i="${i}"` : '' })).join('')}</div>`
           : `<div class="noscore">아직 악보 파일이 없어요${scoreSearch(s.title, it.key || v.key)}</div>`}
         <div class="row song-actions">
           ${ytId(it.youtube || s.youtube) ? `<button class="btn yt" data-act="yt" data-id="${s.id}" data-url="${esc(it.youtube || '')}">▶ 유튜브로 듣기</button>` : `<span class="sub" style="margin:0;font-size:13px">유튜브 링크 없음</span>`}
@@ -1344,9 +1351,10 @@ function currentSetlist() {
 }
 /* ---------- 송폼 입력 창 (콘티 곡마다 · 곡 기본 송폼) ---------- */
 // 넓은 화면: 왼쪽 입력 · 오른쪽 악보 전체 (송폼 띠가 입력하는 대로 바뀜) / 핸드폰: 위 입력 · 아래 악보
-function flowEditor({ heading, s, key, files, box: box0, marks: marks0, value, base, baseLabel, resetLabel, onSave }) {
+function flowEditor({ heading, s, key, files, box: box0, art: art0, value, base, baseLabel, resetLabel, onSave }) {
   let box = box0 ? { ...box0 } : null;
-  let marks = (marks0 || []).map((m) => ({ ...m })), sel = -1, armed = '';
+  let marks = ((art0 && art0.marks) || []).map((m) => ({ ...m })), covers = ((art0 && art0.covers) || []).map((c) => ({ ...c }));
+  let sel = { k: '' }, armed = '', erasing = false;
   const btn = (t, a) => `<button class="btn small" data-fe="${a || t}">${esc(t)}</button>`;
   openModal(`<div class="fe-split"><div class="fe-left"><h1>${heading}</h1>
     <div class="sub" style="margin:0 0 10px">${esc(s.title)} ${keyBadge(key)}</div>
@@ -1357,13 +1365,15 @@ function flowEditor({ heading, s, key, files, box: box0, marks: marks0, value, b
     <div class="fe-pad">${['A', 'B', 'C', 'D', '1', '2', '3'].map((t) => btn(t)).join('')}</div>
     <div class="fe-pad">${btn('기도')}${btn('out')}${btn('⌫ 한 칸 지우기', 'back')}${btn('전체 지우기', 'clear')}</div>
     ${(files || []).length ? `<div class="fe-boxrow"><button class="btn small" data-fe="pick">📍 악보 속 송폼 자리 정하기</button><button class="btn small" data-fe="unbox">자리 지우기</button>
-      <p class="sub fe-boxhelp">오른쪽 악보에서 손으로 적힌 송폼 위를 <b>끌어서 네모</b>를 그리면, 그 자리가 입력한 송폼으로 바뀌어요.</p>
-      <div class="fe-size" data-fs-row><span>송폼 글씨 크기</span><button class="btn small" data-fe="fs-">−</button><b class="fe-fsv"></b><button class="btn small" data-fe="fs+">＋</button></div></div>
+      <p class="sub fe-boxhelp">오른쪽 악보에서 손으로 적힌 송폼 위를 <b>끌어서 네모</b>를 그리면, 그 자리가 입력한 송폼으로 바뀌어요. 송폼은 <b>✥ 끌어서 옮기고</b>, 오른쪽 아래 모서리를 끌면 크기가 바뀌어요.</p>
+      <div class="fe-size" data-fs-row><span>송폼 전체 글씨 크기</span><button class="btn small" data-fe="fs-">−</button><b class="fe-fsv"></b><button class="btn small" data-fe="fs+">＋</button></div></div>
     <div class="fe-marks"><div class="fe-mhead">🅰️ 구간 표시 넣기 <span class="sub">(큰 빨간 글씨)</span></div>
       <div class="fe-pad">${['A', 'B', 'C', 'D', 'E', '1.', '2.', '3.', '4.'].map((t) => `<button class="btn small fe-mk" data-fe="mk" data-t="${t}">${t}</button>`).join('')}</div>
       <div class="row" style="gap:6px"><input id="fe-mt" type="text" maxlength="6" placeholder="다른 글자 (예: Bridge, D.S.)" style="flex:1;min-width:0"><button class="btn small" data-fe="mkc">넣기</button></div>
-      <p class="sub fe-mhelp">글자를 고른 뒤 <b>오른쪽 악보에서 넣을 곳을 누르세요</b>. 넣은 표시는 손가락·마우스로 끌어서 옮겨요.</p>
-      <div class="fe-size fe-msel" hidden><span>선택한 표시 <b class="fe-mname"></b></span><button class="btn small" data-fe="m-">−</button><button class="btn small" data-fe="m+">＋</button><button class="btn small" data-fe="mdel">🗑 지우기</button></div></div>` : ''}
+      <p class="sub fe-mhelp">글자를 고른 뒤 <b>오른쪽 악보에서 넣을 곳을 누르세요</b>. 넣은 표시는 끌어서 옮기고, 누르면 <b>바로 옆에 − ＋ 🗑</b> 버튼이 나와요.</p></div>
+    <div class="fe-marks"><div class="fe-mhead">🧽 악보에 원래 있던 표시 지우기</div>
+      <button class="btn small fe-erase" data-fe="erase">🧽 지우개 켜기</button>
+      <p class="sub fe-mhelp">지우개를 켜고 오른쪽 악보에서 지울 글자 위를 <b>끌어서 네모</b>를 그리면 하얗게 지워져요. 지운 자리를 누르면 ↩︎ 되살리기 버튼이 나와요.</p></div>` : ''}
     <div class="row" style="gap:6px;margin-top:6px"><input id="fe-end" type="text" placeholder="끝맺음 가사 (예: 시온에서)" style="flex:1;min-width:0"><button class="btn small" data-fe="end">추가</button></div>
     ${base ? `<p class="sub" style="font-size:13px;margin:12px 0 0">${baseLabel}: <span class="sf">${flowHTML(base)}</span></p>` : ''}
     <div class="row" style="margin-top:16px">${resetLabel && base && value !== base ? `<button class="btn" data-fe="reset">${resetLabel}</button>` : ''}<span class="spacer"></span>
@@ -1390,58 +1400,138 @@ function flowEditor({ heading, s, key, files, box: box0, marks: marks0, value, b
     }
     const ub = $('[data-fe="unbox"]'); if (ub) ub.hidden = !box;
     const fr = $('[data-fs-row]'); if (fr) { fr.hidden = !box; $('.fe-fsv').textContent = `${Math.round(((box && box.s) || 1) * 100)}%`; }
+    if (drawn) placeTools();
   };
-  // 구간 표시 그리기
+  let drawn = false;
+  // 구간 표시·지운 자리(흰 덮개) 그리기 + 고른 것 바로 옆에 도구 버튼
+  const itemEl = (k, i) => $(`.fe-page .${k === 'm' ? 'score-mark' : 'score-cover'}[data-${k}i="${i}"]`);
+  const toolAt = (pg, el, html, above) => {
+    const t = document.createElement('div');
+    t.className = 'fe-tools'; t.innerHTML = html; pg.appendChild(t);
+    const pr = pg.getBoundingClientRect(), er = el.getBoundingClientRect(), tw = t.offsetWidth, th = t.offsetHeight;
+    let left, top;
+    if (above) {
+      left = er.left - pr.left + er.width / 2 - tw / 2; top = er.top - pr.top - th - 6;
+      if (top < 0) top = er.bottom - pr.top + 6;
+    } else {
+      left = er.right - pr.left + 6; top = er.top - pr.top + er.height / 2 - th / 2;
+      if (left + tw > pg.clientWidth) left = er.left - pr.left - tw - 6;
+    }
+    t.style.left = `${Math.max(0, Math.min(pg.clientWidth - tw, left))}px`; t.style.top = `${Math.max(0, top)}px`;
+    return t;
+  };
+  const placeTools = () => {
+    document.querySelectorAll('.fe-tools, .fe-rs').forEach((n) => n.remove());
+    if (sel.k === 'm' && marks[sel.i]) {
+      const el = itemEl('m', sel.i);
+      if (el) toolAt(el.parentElement, el, `<b class="fe-tname">${esc(marks[sel.i].t)}</b><button data-fe="m-" title="작게">−</button><button data-fe="m+" title="크게">＋</button><button data-fe="mdel" title="지우기">🗑</button>`);
+    }
+    if (sel.k === 'c' && covers[sel.i]) {
+      const el = itemEl('c', sel.i);
+      if (el) toolAt(el.parentElement, el, '<button data-fe="cdel">↩︎ 되살리기</button>');
+    }
+    if (ov && box && !ov.hidden && editing !== ov && pickArea && !pickArea.classList.contains('picking')) {
+      toolAt(pickArea, ov, `<span class="fe-grip" title="끌어서 송폼 옮기기">✥ 옮기기</span><button data-fe="fs-" title="송폼 글씨 작게">−</button><b>${Math.round((box.s || 1) * 100)}%</b><button data-fe="fs+" title="송폼 글씨 크게">＋</button>`, true);
+      const pr = pickArea.getBoundingClientRect(), er = ov.getBoundingClientRect(), rs = document.createElement('div');
+      rs.className = 'fe-rs'; rs.title = '끌어서 송폼 자리 크기 바꾸기';
+      rs.style.left = `${er.right - pr.left - 9}px`; rs.style.top = `${er.bottom - pr.top - 9}px`;
+      pickArea.appendChild(rs);
+    }
+  };
   const drawMarks = () => {
-    document.querySelectorAll('.fe-page .score-mark').forEach((n) => n.remove());
+    document.querySelectorAll('.fe-page .score-mark, .fe-page .score-cover').forEach((n) => n.remove());
+    covers.forEach((c, i) => {
+      const pg = $(`.fe-page[data-pg="${c.p || 0}"]`);
+      if (!pg) return;
+      pg.querySelector('img').insertAdjacentHTML('afterend', coverHTML(c, i));
+      const n = itemEl('c', i);
+      if (sel.k === 'c' && sel.i === i) n.classList.add('sel');
+      layoutOv(n);
+    });
     marks.forEach((m, i) => {
       const pg = $(`.fe-page[data-pg="${m.p || 0}"]`);
       if (!pg) return;
       pg.insertAdjacentHTML('beforeend', markHTML(m, i));
       const n = pg.lastElementChild;
-      if (i === sel) n.classList.add('sel');
+      if (sel.k === 'm' && sel.i === i) n.classList.add('sel');
       layoutOv(n);
     });
-    const ms = $('.fe-msel');
-    if (ms) { ms.hidden = sel < 0 || !marks[sel]; if (marks[sel]) $('.fe-mname').textContent = marks[sel].t; }
     document.querySelectorAll('.fe-mk').forEach((b) => b.classList.toggle('on', armed === b.dataset.t));
-    document.querySelectorAll('.fe-page').forEach((pg) => pg.classList.toggle('placing', !!armed));
+    document.querySelectorAll('.fe-page').forEach((pg) => { pg.classList.toggle('placing', !!armed); pg.classList.toggle('erasing', erasing); });
+    const eb = $('[data-fe="erase"]'); if (eb) { eb.classList.toggle('on', erasing); eb.textContent = erasing ? '✋ 지우개 끄기' : '🧽 지우개 켜기'; }
+    placeTools();
   };
   const r4 = (n) => Math.round(n * 10000) / 10000;
+  const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
   const pageFrac = (pg, e) => {
     const img = pg.querySelector('img'), b = img.getBoundingClientRect(), r = imgRect(img);
     const L = b.left + (r.ox - img.offsetLeft), T = b.top + (r.oy - img.offsetTop);
-    return { x: r4(Math.min(1, Math.max(0, (e.clientX - L) / r.rw))), y: r4(Math.min(1, Math.max(0, (e.clientY - T) / r.rh))) };
+    return { x: r4(clamp((e.clientX - L) / r.rw, 0, 1)), y: r4(clamp((e.clientY - T) / r.rh, 0, 1)) };
   };
   let drag = null, placedAt = 0;
   document.querySelectorAll('.fe-page').forEach((pg) => {
     const img = pg.querySelector('img');
     img.addEventListener('load', drawMarks);
     pg.addEventListener('pointerdown', (e) => {
-      if (pg.classList.contains('picking') || !img.naturalWidth) return;
-      const mk = e.target.closest('.score-mark');
-      if (mk) { // 표시 고르고 끌어서 옮기기
+      if (pg.classList.contains('picking') || !img.naturalWidth || e.target.closest('.fe-tools button, .ov-inp')) return;
+      const f = pageFrac(pg, e), grip = e.target.closest('.fe-grip'), rs = e.target.closest('.fe-rs');
+      const mk = e.target.closest('.score-mark'), cv = e.target.closest('.score-cover');
+      const cap = () => { try { pg.setPointerCapture(e.pointerId); } catch {} };
+      if ((grip || rs) && box) { e.preventDefault(); drag = { pg, k: grip ? 'box' : 'rs', f0: f, b0: { ...box } }; return cap(); }
+      if (!armed && !erasing && e.target.closest('.fe-ov') && box) { drag = { pg, k: 'box', f0: f, b0: { ...box }, soft: true }; return; }
+      if (armed) { // 고른 글자를 누른 곳에 넣기 (지운 자리 위에도 넣을 수 있음)
         e.preventDefault(); e.stopPropagation();
-        sel = +mk.dataset.mi; armed = '';
-        drag = { pg, id: e.pointerId }; pg.setPointerCapture(e.pointerId); placedAt = Date.now();
+        marks.push({ t: armed, x: f.x, y: f.y, s: 0.06, p: +pg.dataset.pg });
+        placedAt = Date.now();
+        sel = { k: 'm', i: marks.length - 1 }; armed = '';
         return drawMarks();
       }
-      if (!armed) { if (sel >= 0) { sel = -1; drawMarks(); } return; }
-      e.preventDefault(); e.stopPropagation();
-      const f = pageFrac(pg, e);
-      marks.push({ t: armed, x: f.x, y: f.y, s: 0.06, p: +pg.dataset.pg });
-      placedAt = Date.now();
-      sel = marks.length - 1; armed = '';
-      drawMarks();
+      // 지우개: 끌면 새로 지우기, 지운 자리를 살짝 누르기만 하면 그 자리 고르기
+      if (erasing) { e.preventDefault(); drag = { pg, k: 'erase', f0: f, on: cv ? +cv.dataset.ci : -1 }; return cap(); }
+      if (mk || cv) { // 표시·지운 자리 고르고 끌어서 옮기기
+        e.preventDefault(); e.stopPropagation();
+        const k = mk ? 'm' : 'c', i = +(mk || cv).dataset[`${k}i`];
+        sel = { k, i };
+        drag = { pg, k, f0: f, o0: { ...(k === 'm' ? marks : covers)[i] } }; cap(); placedAt = Date.now();
+        return drawMarks();
+      }
+      if (sel.k) { sel = { k: '' }; drawMarks(); }
     });
     pg.addEventListener('pointermove', (e) => {
-      if (!drag || drag.pg !== pg || !marks[sel]) return;
-      const f = pageFrac(pg, e);
-      marks[sel].x = f.x; marks[sel].y = f.y;
-      const n = pg.querySelector(`.score-mark[data-mi="${sel}"]`);
-      if (n) { n.dataset.m = `${f.x},${f.y},${marks[sel].s}`; layoutOv(n); }
+      if (!drag || drag.pg !== pg) return;
+      const f = pageFrac(pg, e), dx = f.x - drag.f0.x, dy = f.y - drag.f0.y;
+      if (drag.soft && !drag.moved) {
+        if (Math.hypot(dx, dy) < 0.012) return;
+        drag.moved = true; try { pg.setPointerCapture(e.pointerId); } catch {}
+      }
+      if (drag.k === 'box') { box.x = r4(clamp(drag.b0.x + dx, 0, 1 - box.w)); box.y = r4(clamp(drag.b0.y + dy, 0, 1 - box.h)); return draw(); }
+      if (drag.k === 'rs') { box.w = r4(clamp(drag.b0.w + dx, 0.05, 1 - box.x)); box.h = r4(clamp(drag.b0.h + dy, 0.01, 1 - box.y)); return draw(); }
+      if (drag.k === 'm' || drag.k === 'c') {
+        const it = (drag.k === 'm' ? marks : covers)[sel.i], o = drag.o0;
+        if (!it) return;
+        it.x = r4(clamp(o.x + dx, 0, 1 - (o.w || 0))); it.y = r4(clamp(o.y + dy, 0, 1 - (o.h || 0)));
+        const n = itemEl(drag.k, sel.i);
+        if (n) { if (drag.k === 'm') n.dataset.m = `${it.x},${it.y},${it.s}`; else n.dataset.c = `${it.x},${it.y},${it.w},${it.h}`; layoutOv(n); }
+        return placeTools();
+      }
+      if (drag.k === 'erase') {
+        drag.c = { x: Math.min(f.x, drag.f0.x), y: Math.min(f.y, drag.f0.y), w: r4(Math.abs(dx)), h: r4(Math.abs(dy)), p: +pg.dataset.pg };
+        let n = pg.querySelector('.score-cover.tmp');
+        if (!n) { pg.querySelector('img').insertAdjacentHTML('afterend', '<div class="score-cover tmp"></div>'); n = pg.querySelector('.score-cover.tmp'); }
+        n.dataset.c = `${drag.c.x},${drag.c.y},${drag.c.w},${drag.c.h}`; layoutOv(n);
+      }
     });
-    const end = () => { drag = null; };
+    const end = () => {
+      if (!drag) return;
+      const d = drag; drag = null;
+      if (d.k === 'erase') {
+        if (d.c && d.c.w > 0.008 && d.c.h > 0.004) { covers.push(d.c); sel = { k: 'c', i: covers.length - 1 }; }
+        else if (d.on >= 0) sel = { k: 'c', i: d.on };
+        else if (d.c) toast('지울 곳을 조금 더 크게 끌어 주세요');
+      }
+      if ((d.k === 'box' && d.moved !== false && (!d.soft || d.moved)) || d.k === 'rs') placedAt = Date.now();
+      drawMarks();
+    };
     pg.addEventListener('pointerup', end); pg.addEventListener('pointercancel', end);
   });
   const ov = $('.fe-ov'), pickArea = $('.fe-pick');
@@ -1461,7 +1551,7 @@ function flowEditor({ heading, s, key, files, box: box0, marks: marks0, value, b
     i2.addEventListener('keydown', (e) => { if (e.key === 'Enter') i2.blur(); });
     i2.focus(); i2.setSelectionRange(i2.value.length, i2.value.length);
   };
-  [ov, band].forEach((el) => el && el.addEventListener('click', (e) => { e.stopPropagation(); if (!armed && Date.now() - placedAt > 500) inline(el); }));
+  [ov, band].forEach((el) => el && el.addEventListener('click', (e) => { e.stopPropagation(); if (!armed && !erasing && Date.now() - placedAt > 500) inline(el); }));
   // 악보 위를 끌어서 '송폼 자리' 네모 그리기
   if (pickArea) {
     const img = pickArea.querySelector('img');
@@ -1506,7 +1596,7 @@ function flowEditor({ heading, s, key, files, box: box0, marks: marks0, value, b
     if (!b) return;
     const a = b.dataset.fe;
     if (a === 'save') return onSave(inp.value.trim().replace(/\s*~\s*/g, '~').replace(/^~+|~+$/g, ''), b, box, JSON.stringify(box) !== JSON.stringify(box0 || null),
-      marks, JSON.stringify(marks) !== JSON.stringify(marks0 || []));
+      { marks, covers }, JSON.stringify({ m: marks, c: covers }) !== JSON.stringify({ m: (art0 && art0.marks) || [], c: (art0 && art0.covers) || [] }));
     if (a === 'fs-' || a === 'fs+') {
       if (!box) return;
       const n = Math.round(Math.min(3, Math.max(0.3, ((box.s || 1) * (a === 'fs+' ? 1.15 : 1 / 1.15)))) * 1000) / 1000;
@@ -1516,17 +1606,19 @@ function flowEditor({ heading, s, key, files, box: box0, marks: marks0, value, b
     if (a === 'mk' || a === 'mkc') {
       const tx = a === 'mk' ? b.dataset.t : $('#fe-mt').value.trim().slice(0, 6);
       if (!tx) return toast('넣을 글자를 먼저 적어 주세요');
-      armed = armed === tx ? '' : tx; sel = -1;
+      armed = armed === tx ? '' : tx; sel = { k: '' }; erasing = false;
       if (pickArea) pickArea.classList.remove('picking');
       drawMarks();
       return armed && toast(`오른쪽 악보에서 '${tx}' 넣을 곳을 누르세요`);
     }
-    if ((a === 'm-' || a === 'm+') && marks[sel]) {
-      marks[sel].s = r4(Math.min(0.3, Math.max(0.015, marks[sel].s * (a === 'm+' ? 1.2 : 1 / 1.2))));
+    if ((a === 'm-' || a === 'm+') && sel.k === 'm' && marks[sel.i]) {
+      marks[sel.i].s = r4(Math.min(0.3, Math.max(0.015, marks[sel.i].s * (a === 'm+' ? 1.2 : 1 / 1.2))));
       return drawMarks();
     }
-    if (a === 'mdel' && marks[sel]) { marks.splice(sel, 1); sel = -1; return drawMarks(); }
-    if (a === 'pick') { armed = ''; drawMarks(); pickArea.classList.add('picking'); pickArea.scrollIntoView({ block: 'start', behavior: 'smooth' }); return toast('악보에서 송폼이 적힌 곳을 끌어서 네모를 그려 주세요'); }
+    if (a === 'mdel' && sel.k === 'm') { marks.splice(sel.i, 1); sel = { k: '' }; return drawMarks(); }
+    if (a === 'cdel' && sel.k === 'c') { covers.splice(sel.i, 1); sel = { k: '' }; return drawMarks(); }
+    if (a === 'erase') { erasing = !erasing; armed = ''; sel = { k: '' }; if (pickArea) pickArea.classList.remove('picking'); drawMarks(); return erasing && toast('지울 글자 위를 끌어서 네모를 그려 주세요'); }
+    if (a === 'pick') { armed = ''; erasing = false; sel = { k: '' }; drawMarks(); pickArea.classList.add('picking'); pickArea.scrollIntoView({ block: 'start', behavior: 'smooth' }); return toast('악보에서 송폼이 적힌 곳을 끌어서 네모를 그려 주세요'); }
     if (a === 'unbox') { box = null; return draw(); }
     if (a === 'reset') { inp.value = base; return draw(); }
     if (a === 'clear') { inp.value = ''; return draw(); }
@@ -1534,7 +1626,7 @@ function flowEditor({ heading, s, key, files, box: box0, marks: marks0, value, b
     if (a === 'end') { const e2 = $('#fe-end'); if (e2.value.trim()) { add(e2.value.trim()); e2.value = ''; } return; }
     add(a);
   });
-  draw(); drawMarks();
+  drawn = true; draw(); drawMarks();
 }
 function openFlowEditor(i) {
   const sl = currentSetlist();
@@ -1543,17 +1635,17 @@ function openFlowEditor(i) {
   if (!s) return;
   const v = versionOf(s, it.key);
   const base = v.flow || s.flow || '';
-  flowEditor({ heading: '🎵 송폼 입력 (이 콘티)', s, key: it.key || v.key, files: v.files, box: boxOf(v), marks: marksOf(v), value: it.flow || base, base, baseLabel: '곡 기본 송폼', resetLabel: '기본 송폼으로',
-    onSave: async (val, btn, box, boxChanged, marks, marksChanged) => {
+  flowEditor({ heading: '🎵 송폼 입력 (이 콘티)', s, key: it.key || v.key, files: v.files, box: boxOf(v), art: { marks: marksOf(v), covers: coversOf(v) }, value: it.flow || base, base, baseLabel: '곡 기본 송폼', resetLabel: '기본 송폼으로',
+    onSave: async (val, btn, box, boxChanged, art, marksChanged) => {
       if (boxChanged || marksChanged) {
         btn.disabled = true; btn.textContent = '저장 중…';
         const edit = { songId: s.id, key: v.key };
         if (boxChanged) edit.flowBox = box;
-        if (marksChanged) edit.marks = marks;
-        const r = await sendSongEdit(s, edit, marksChanged ? '구간 표시' : '송폼 자리');
+        if (marksChanged) { edit.marks = art.marks; edit.covers = art.covers; }
+        const r = await sendSongEdit(s, edit, marksChanged ? '악보 표시' : '송폼 자리');
         if (!r.ok) { btn.disabled = false; btn.textContent = '저장'; return toast(r.msg); }
         if (boxChanged) { if (box) v.flowBox = box; else delete v.flowBox; }
-        if (marksChanged) { if (marks.length) v.marks = marks; else delete v.marks; }
+        if (marksChanged) { ['marks', 'covers'].forEach((f) => { if (art[f].length) v[f] = art[f]; else delete v[f]; }); }
       }
       closeModal();
       mutate((x) => { if (val && val !== base) x.songs[i].flow = val; else delete x.songs[i].flow; });
@@ -1580,19 +1672,19 @@ function openBaseFlowEditor(songId, key) {
   if (!s) return;
   const v = versionOf(s, key);
   const cur = s.flow || '';
-  flowEditor({ heading: '🎵 곡 기본 송폼 고치기', s, key: v.key, files: v.files, box: boxOf(v), marks: marksOf(v), value: cur, base: cur, baseLabel: '지금 기본 송폼', resetLabel: '처음대로',
-    onSave: async (val, btn, box, boxChanged, marks, marksChanged) => {
+  flowEditor({ heading: '🎵 곡 기본 송폼 고치기', s, key: v.key, files: v.files, box: boxOf(v), art: { marks: marksOf(v), covers: coversOf(v) }, value: cur, base: cur, baseLabel: '지금 기본 송폼', resetLabel: '처음대로',
+    onSave: async (val, btn, box, boxChanged, art, marksChanged) => {
       if (val === cur && !boxChanged && !marksChanged) { closeModal(); return toast('바뀐 내용이 없어요'); }
       btn.disabled = true; btn.textContent = '저장 중…';
       const edit = { songId, key: v.key };
       if (val !== cur) edit.flow = val;
       if (boxChanged) edit.flowBox = box;
-      if (marksChanged) edit.marks = marks;
-      const r = await sendSongEdit(s, edit, val !== cur ? '기본 송폼' : marksChanged ? '구간 표시' : '송폼 자리');
+      if (marksChanged) { edit.marks = art.marks; edit.covers = art.covers; }
+      const r = await sendSongEdit(s, edit, val !== cur ? '기본 송폼' : marksChanged ? '악보 표시' : '송폼 자리');
       if (!r.ok) { btn.disabled = false; btn.textContent = '저장'; return toast(r.msg); }
       s.flow = val;
       if (boxChanged) { if (box) v.flowBox = box; else delete v.flowBox; }
-      if (marksChanged) { if (marks.length) v.marks = marks; else delete v.marks; }
+      if (marksChanged) { ['marks', 'covers'].forEach((f) => { if (art[f].length) v[f] = art[f]; else delete v[f]; }); }
       openSong(songId, key); render(); toast(r.msg);
     } });
 }

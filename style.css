@@ -436,3 +436,23 @@ span.sf { display: inline-flex; }
 .fe-size button { min-width: 40px; font-size: 18px; font-weight: 700; }
 .fe-fsv { min-width: 44px; text-align: center; }
 .fe-size[hidden] { display: none !important; }
+
+/* 지운 자리(흰 덮개)·고른 것 옆 도구 */
+.score-cover { position: absolute; background: #fff; }
+.fe-page .score-cover { outline: 1px dashed #c9c9c9; cursor: move; touch-action: none; }
+.fe-page .score-cover.sel, .fe-page .score-cover.tmp { outline: 2px solid #f5a623; }
+.fe-page.erasing { cursor: crosshair; outline: 3px solid #2f7ad8; touch-action: none; }
+.fe-page.erasing img { pointer-events: none; }
+.fe-erase.on { background: #2f7ad8; color: #fff; border-color: #2f7ad8; }
+.fe-tools { position: absolute; z-index: 5; display: flex; align-items: center; gap: 4px; padding: 4px; white-space: nowrap;
+  background: #1d1b16; color: #fff; border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,.35); font-size: 14px; }
+.fe-tools button { min-width: 38px; height: 34px; border: 0; border-radius: 7px; background: #fff; color: #1d1b16;
+  font-size: 18px; font-weight: 800; cursor: pointer; padding: 0 8px; }
+.fe-tools button:hover { background: #ffe08a; }
+.fe-tools b { padding: 0 4px; font-size: 14px; }
+.fe-tools .fe-tname { color: #ff6b66; font-size: 18px; }
+.fe-grip { cursor: move; padding: 0 8px; height: 34px; display: flex; align-items: center; border-radius: 7px; background: #f5a623;
+  color: #1d1b16; font-weight: 800; touch-action: none; user-select: none; }
+.fe-rs { position: absolute; z-index: 5; width: 18px; height: 18px; background: #f5a623; border: 2px solid #fff; border-radius: 4px;
+  cursor: nwse-resize; touch-action: none; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.fe-ov { cursor: move; }
