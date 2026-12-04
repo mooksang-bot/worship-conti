@@ -556,6 +556,30 @@ document.addEventListener('wheel', (e) => {
   window.scrollBy(0, r2.top + fy * r2.height - e.clientY);
   sc.scrollLeft += r2.left + fx * r2.width - e.clientX;
 }, { passive: false });
+// 콘티·악보함: 악보를 마우스 왼쪽 버튼으로 누른 채 끌면 악보가 움직임 (살짝 누르기만 하면 예전처럼 크게 보기)
+let pan = null, panMoved = false;
+document.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'mouse' || e.button !== 0) return;
+  const si = e.target.closest('#app .scores .sheet-img');
+  if (!si) return;
+  pan = { sc: si.closest('.scores'), x: e.clientX, y: e.clientY, sl: si.closest('.scores').scrollLeft, sy: scrollY };
+  panMoved = false;
+});
+document.addEventListener('pointermove', (e) => {
+  if (!pan) return;
+  const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
+  if (!panMoved && Math.hypot(dx, dy) < 5) return;
+  if (!panMoved) { panMoved = true; document.body.classList.add('panning'); }
+  pan.sc.scrollLeft = pan.sl - dx;
+  scrollTo(scrollX, pan.sy - dy);
+  e.preventDefault();
+});
+const endPan = () => { if (pan) { pan = null; document.body.classList.remove('panning'); } };
+document.addEventListener('pointerup', endPan);
+document.addEventListener('pointercancel', endPan);
+// 끌고 난 뒤의 클릭은 무시 (크게 보기·송폼 창이 열리지 않게)
+document.addEventListener('click', (e) => { if (panMoved) { panMoved = false; e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('dragstart', (e) => { if (e.target.closest && e.target.closest('#app .scores')) e.preventDefault(); });
 function flowHTML(flow) {
   const parts = String(flow || '').split('~').map((p) => p.trim()).filter(Boolean);
   return parts.map((p, i) => `<span class="fseg ${flowCls(p)}">${esc(p)}${i < parts.length - 1 ? '<i class="fsep">~</i>' : ''}</span>`).join('');
@@ -1600,7 +1624,7 @@ function flowEditor({ heading, s, key, files, box: box0, art: art0, value, base,
         return drawMarks();
       }
       if (sel.k) { sel = { k: '' }; drawMarks(); }
-      if (right && (right.scrollWidth > right.clientWidth + 2 || zoom > 1)) { // 빈 곳을 끌어서 악보 움직이기
+      if (right) { // 빈 곳을 누른 채 끌어서 악보 움직이기
         e.preventDefault(); drag = { pg, k: 'pan', sx: e.clientX, sy: e.clientY, sl: right.scrollLeft, st: right.scrollTop }; cap();
         pg.classList.add('panning');
       }

@@ -494,3 +494,9 @@ span.sf { display: inline-flex; }
 #szbar button { min-width: 36px; height: 32px; border: 0; border-radius: 8px; background: #fff; color: #1d1b16; font-weight: 800; font-size: 15px; cursor: pointer; padding: 0 8px; }
 #szbar button:hover { background: #ffe08a; }
 #szbar[hidden] { display: none; }
+
+/* 악보를 누른 채 끌어서 움직이기 */
+#app .scores .sheet-img { user-select: none; -webkit-user-select: none; }
+#app .scores .sheet-img img { -webkit-user-drag: none; }
+body.panning, body.panning * { cursor: grabbing !important; user-select: none !important; }
+.fe-page { cursor: grab; }
