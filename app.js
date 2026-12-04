@@ -407,7 +407,11 @@ function sheetHTML(f, k, o) {
 function layoutOv(ov) {
   const img = ov.parentElement && ov.parentElement.querySelector('img');
   if (!img || !img.naturalWidth || !img.clientWidth) return;
-  const [x, y, w, h] = ov.dataset.box.split(',').map(Number);
+  let [x, y, w, h] = ov.dataset.box.split(',').map(Number);
+  // 손글씨 끝의 옅은 획까지 덮도록 가로로 넉넉하게, 세로도 살짝 넓힘 (그림 밖으로는 안 나감)
+  const ex = 0.035, ey = 0.004;
+  const nx = Math.max(0, x - ex), ny = Math.max(0, y - ey);
+  w = Math.min(1, x + w + ex) - nx; h = Math.min(1, y + h + ey) - ny; x = nx; y = ny;
   const cw = img.clientWidth, ch = img.clientHeight;
   const sc = Math.min(cw / img.naturalWidth, ch / img.naturalHeight); // object-fit: contain 여백까지 계산
   const rw = img.naturalWidth * sc, rh = img.naturalHeight * sc;
@@ -456,7 +460,7 @@ function detectFlowBox(img) {
     // 송폼은 보통 빨간 int 로 시작 → 빨간 글씨가 있는 덩어리를 먼저 (색깔 제목은 건너뜀)
     const c = cands.find((q) => q.red >= 6) || cands.find((q) => q.ya / H < 0.2);
     if (!c) return null;
-    const px = 0.012, py = 0.006, r4 = (n) => Math.round(n * 10000) / 10000;
+    const px = 0.02, py = 0.006, r4 = (n) => Math.round(n * 10000) / 10000;
     const bx = Math.max(0, c.xa / W - px), by = Math.max(0, c.ya / H - py);
     return { x: r4(bx), y: r4(by), w: r4(Math.min(1 - bx, (c.xb - c.xa + 1) / W + 2 * px)), h: r4(Math.min(1 - by, (c.yb - c.ya + 1) / H + 2 * py)) };
   } catch {}
