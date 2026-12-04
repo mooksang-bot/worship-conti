@@ -435,7 +435,7 @@ function detectFlowBox(img) {
       if (Math.max(r, g, b) - Math.min(r, g, b) > 70 && r + g + b < 640) col[y * W + x] = r > g + 50 && r > b + 50 ? 2 : 1;
     }
     const rowHas = (y, xa, xb) => { let n = 0; for (let x = xa; x <= xb; x++) if (col[y * W + x]) n++; return n; };
-    const cands = [];
+    const cands = [], groups = [];
     for (let y = 0; y < top; y++) {
       if (rowHas(y, 0, W - 1) < 2) continue;
       let y1 = y, gap = 0;
@@ -454,15 +454,25 @@ function detectFlowBox(img) {
       for (let yy = y; yy <= y1; yy++) if (rowHas(yy, xa, xb) >= 1) { if (ya < 0) ya = yy; yb = yy; }
       for (let yy = ya; yy <= yb; yy++) for (let x = xa; x <= xb; x++) if (col[yy * W + x] === 2) red++;
       const w = (xb - xa) / W, h = (yb - ya + 1) / H;
-      if (w >= 0.2 && h >= 0.012) cands.push({ xa, xb, ya, yb, red });
+      const gr = { xa, xb, ya, yb, red };
+      groups.push(gr);
+      if (w >= 0.2 && h >= 0.012) cands.push(gr);
       y = y1 + gap;
     }
     // 송폼은 보통 빨간 int 로 시작 → 빨간 글씨가 있는 덩어리를 먼저 (색깔 제목은 건너뜀)
     const c = cands.find((q) => q.red >= 6) || cands.find((q) => q.ya / H < 0.2);
     if (!c) return null;
+    // 송폼 바로 아래·위에 붙은 작은 메모 줄(남 solo~함께, 8va 등)도 함께 지움. 왼쪽 'A' 같은 좁은 표시는 제외
+    const box = { ...c };
+    for (let pass = 0; pass < 2; pass++) for (const g of groups) {
+      if (g === c || g.xb - g.xa < W * 0.05) continue;
+      const near = g.ya - box.yb <= H * 0.03 && box.ya - g.yb <= H * 0.015;
+      const over = g.xb >= box.xa - W * 0.05 && g.xa <= box.xb + W * 0.05;
+      if (near && over && g.yb / H < 0.33) { box.xa = Math.min(box.xa, g.xa); box.xb = Math.max(box.xb, g.xb); box.ya = Math.min(box.ya, g.ya); box.yb = Math.max(box.yb, g.yb); }
+    }
     const px = 0.02, py = 0.006, r4 = (n) => Math.round(n * 10000) / 10000;
-    const bx = Math.max(0, c.xa / W - px), by = Math.max(0, c.ya / H - py);
-    return { x: r4(bx), y: r4(by), w: r4(Math.min(1 - bx, (c.xb - c.xa + 1) / W + 2 * px)), h: r4(Math.min(1 - by, (c.yb - c.ya + 1) / H + 2 * py)) };
+    const bx = Math.max(0, box.xa / W - px), by = Math.max(0, box.ya / H - py);
+    return { x: r4(bx), y: r4(by), w: r4(Math.min(1 - bx, (box.xb - box.xa + 1) / W + 2 * px)), h: r4(Math.min(1 - by, (box.yb - box.ya + 1) / H + 2 * py)) };
   } catch {}
   return null;
 }
@@ -1332,17 +1342,38 @@ function flowEditor({ heading, s, key, files, box: box0, value, base, baseLabel,
   const inp = $('#fe-inp'), out = $('.fe-out'), band = $('.fe-band');
   const draw = () => {
     out.innerHTML = flowHTML(inp.value) || '<span class="sub" style="margin:0">아직 송폼이 없어요</span>';
-    if (band) {
-      band.innerHTML = flowHTML(inp.value) || '<span class="fadd">송폼을 입력하면 여기에 보여요</span>';
+    if (band && editing !== band) {
+      band.innerHTML = flowHTML(inp.value) || '<span class="fadd">여기를 눌러 송폼 입력</span>';
       band.hidden = !!box;
     }
     if (ov) {
       ov.hidden = !box;
-      if (box) { ov.dataset.box = [box.x, box.y, box.w, box.h].join(','); ov.innerHTML = flowHTML(inp.value) || '<span class="fadd">송폼</span>'; layoutOv(ov); }
+      if (box) {
+        ov.dataset.box = [box.x, box.y, box.w, box.h].join(',');
+        if (editing !== ov) ov.innerHTML = flowHTML(inp.value) || '<span class="fadd">여기를 눌러 송폼 입력</span>';
+        layoutOv(ov);
+      }
     }
     const ub = $('[data-fe="unbox"]'); if (ub) ub.hidden = !box;
   };
   const ov = $('.fe-ov'), pickArea = $('.fe-pick');
+  // 악보 위 송폼 박스(또는 띠)를 누르면 그 자리에서 바로 입력
+  let editing = null;
+  const inline = (el) => {
+    if (!el || editing === el || (pickArea && pickArea.classList.contains('picking'))) return;
+    editing = el;
+    el.innerHTML = `<input class="ov-inp" type="text" autocomplete="off" value="${esc(inp.value)}" placeholder="예: int4~A1BC~기도">`;
+    const i2 = el.querySelector('input');
+    // 입력하는 동안 글자가 박스 안에 들어오도록 크기 맞춤
+    const fit = () => { i2.style.fontSize = `${Math.max(12, Math.min(el.clientHeight * 0.62, el.clientWidth / Math.max(8, i2.value.length * 0.62)))}px`; };
+    i2.addEventListener('input', () => { inp.value = i2.value; draw(); fit(); });
+    fit();
+    const done = () => { editing = null; draw(); };
+    i2.addEventListener('blur', done);
+    i2.addEventListener('keydown', (e) => { if (e.key === 'Enter') i2.blur(); });
+    i2.focus(); i2.setSelectionRange(i2.value.length, i2.value.length);
+  };
+  [ov, band].forEach((el) => el && el.addEventListener('click', (e) => { e.stopPropagation(); inline(el); }));
   // 악보 위를 끌어서 '송폼 자리' 네모 그리기
   if (pickArea) {
     const img = pickArea.querySelector('img');
