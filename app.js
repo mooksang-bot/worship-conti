@@ -820,14 +820,18 @@ function openNewSetlist() {
 /* ---------- 새 곡 · 악보 올리기 ---------- */
 function openNewSong() {
   openModal(`<h1>새 곡 · 악보 올리기</h1>
-    <div class="field"><label>① 악보 사진 (여러 장 가능) — 고르면 제목·키를 자동으로 읽어요</label><input type="file" id="ns-files" accept="image/*" multiple></div>
+    <div class="field"><label>① 악보 사진 (여러 장 가능) — 고르면 제목·키를 자동으로 읽어요</label>
+      <div class="row" style="gap:10px"><label class="btn primary ns-pick">🎼 악보 선택<input type="file" id="ns-files" accept="image/*" multiple hidden></label><span id="ns-fname" class="sub" style="margin:0">선택한 악보 없음</span></div></div>
     <div id="ns-ocr" class="ocrbox" hidden></div>
     <div class="field"><label>곡 제목</label><input id="ns-title" placeholder="예: 주의 이름 높이며"></div>
-    <div class="field"><label>키</label><select id="ns-key">${['모름', ...KEY_ORDER].map((k) => `<option>${k}</option>`).join('')}</select></div>
+    <input type="hidden" id="ns-key" value="모름">
     <div class="field"><label>유튜브 링크 (선택)</label><input id="ns-yt" placeholder="https://youtu.be/..." autocapitalize="off"></div>
-    <div class="field"><label>진행 순서 (선택)</label><input id="ns-flow" placeholder="예: Int ~ A A B ~ C C ~ 기도"></div>
     <div class="row" style="margin-top:16px"><span class="spacer"></span><button class="btn primary" data-act="new-song-save">추가</button></div>`, true);
-  $('#ns-files').addEventListener('change', (e) => { if (e.target.files[0]) autoFill(e.target.files[0]); });
+  $('#ns-files').addEventListener('change', (e) => {
+    const fs = [...e.target.files];
+    $('#ns-fname').textContent = fs.length ? (fs.length === 1 ? fs[0].name : `${fs[0].name} 외 ${fs.length - 1}장`) : '선택한 악보 없음';
+    if (fs[0]) autoFill(fs[0]);
+  });
 }
 // 악보 사진 → 제목·키·진행 순서 자동 입력 (OCR). 비어 있는 칸만 채우고, 악보함에 있는 곡이면 알려줌
 let ocrLoading = null;
@@ -862,7 +866,7 @@ async function autoFill(file) {
     const filled = [];
     if (title && !$('#ns-title').value.trim()) { $('#ns-title').value = title; filled.push(`제목 '${title}'`); }
     if (r.key && $('#ns-key').value === '모름') { $('#ns-key').value = r.key; filled.push(`키 ${r.key}`); }
-    if (r.flow && !$('#ns-flow').value.trim()) { $('#ns-flow').value = r.flow; filled.push('진행 순서'); }
+    if (r.flow && $('#ns-flow') && !$('#ns-flow').value.trim()) { $('#ns-flow').value = r.flow; filled.push('진행 순서'); }
     box.innerHTML = `${filled.length ? `✨ 자동으로 채웠어요: <b>${esc(filled.join(' · '))}</b><br><small>글자를 읽어 추정한 거라 틀릴 수 있어요. 확인하고 고쳐 주세요.</small>` : '악보에서 제목·키를 읽지 못했어요. 직접 적어 주세요.'}
       ${match ? `<div class="ocrmatch">📚 악보함에 이미 있는 곡이에요: <b>${esc(match.title)}</b> (${match.versions.map((v) => esc(v.key || '?')).join(' · ')}) — 같은 키면 새로 올리지 않아도 돼요</div>` : ''}`;
   } catch {
@@ -872,7 +876,7 @@ async function autoFill(file) {
 async function saveNewSong(btn) {
   const title = $('#ns-title').value.trim();
   const yt = $('#ns-yt').value.trim();
-  const flow = $('#ns-flow').value.trim();
+  const flow = $('#ns-flow') ? $('#ns-flow').value.trim() : '';
   const key = $('#ns-key').value === '모름' ? null : $('#ns-key').value;
   if (!title) return toast('곡 제목을 적어 주세요');
   if (yt && !ytId(yt)) return toast('유튜브 링크를 확인해 주세요');
