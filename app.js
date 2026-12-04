@@ -417,6 +417,51 @@ function layoutOv(ov) {
   ov.style.fontSize = `${fs}px`;
   for (let n = 0; n < 30 && fs > 8 && (ov.scrollWidth > ov.clientWidth + 1 || ov.scrollHeight > ov.clientHeight + 1); n++) { fs *= 0.9; ov.style.fontSize = `${fs}px`; }
 }
+// 악보 윗부분에서 색깔 손글씨 송폼(빨강·초록·파랑 글씨) 자리를 자동으로 찾기. 검은 제목·음표와 좁은 'A' 구간 표시는 건너뜀
+function detectFlowBox(img) {
+  try {
+    const W = 400, H = Math.round(W * img.naturalHeight / img.naturalWidth);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(img, 0, 0, W, H);
+    const top = Math.round(H * 0.35), d = cx.getImageData(0, 0, W, top).data;
+    const col = new Uint8Array(W * top); // 0 없음, 1 색깔, 2 빨강
+    for (let y = 0; y < top; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
+      if (Math.max(r, g, b) - Math.min(r, g, b) > 70 && r + g + b < 640) col[y * W + x] = r > g + 50 && r > b + 50 ? 2 : 1;
+    }
+    const rowHas = (y, xa, xb) => { let n = 0; for (let x = xa; x <= xb; x++) if (col[y * W + x]) n++; return n; };
+    const cands = [];
+    for (let y = 0; y < top; y++) {
+      if (rowHas(y, 0, W - 1) < 2) continue;
+      let y1 = y, gap = 0;
+      for (let k = y + 1; k < top && gap <= 3; k++) { if (rowHas(k, 0, W - 1) >= 2) { y1 = k; gap = 0; } else gap++; }
+      // 같은 줄 안에서 떨어진 덩어리 나누기
+      const cnt = new Array(W).fill(0);
+      for (let yy = y; yy <= y1; yy++) for (let x = 0; x < W; x++) if (col[yy * W + x]) cnt[x]++;
+      const segs = []; let s0 = -1, last = -1;
+      for (let x = 0; x < W; x++) if (cnt[x]) { if (s0 < 0 || x - last > W * 0.06) { if (s0 >= 0) segs.push([s0, last]); s0 = x; } last = x; }
+      if (s0 >= 0) segs.push([s0, last]);
+      // 왼쪽 끝의 좁은 덩어리('A' 구간 표시)만 빼고 나머지는 한 송폼으로 묶음 (검은 글자 사이로 색이 끊겨도)
+      const keep = segs.filter(([p, q]) => !(q - p < W * 0.07 && p < W * 0.15 && segs.length > 1));
+      if (!keep.length) { y = y1 + gap; continue; }
+      const xa = keep[0][0], xb = keep[keep.length - 1][1];
+      let ya = -1, yb = -1, red = 0;
+      for (let yy = y; yy <= y1; yy++) if (rowHas(yy, xa, xb) >= 1) { if (ya < 0) ya = yy; yb = yy; }
+      for (let yy = ya; yy <= yb; yy++) for (let x = xa; x <= xb; x++) if (col[yy * W + x] === 2) red++;
+      const w = (xb - xa) / W, h = (yb - ya + 1) / H;
+      if (w >= 0.2 && h >= 0.012) cands.push({ xa, xb, ya, yb, red });
+      y = y1 + gap;
+    }
+    // 송폼은 보통 빨간 int 로 시작 → 빨간 글씨가 있는 덩어리를 먼저 (색깔 제목은 건너뜀)
+    const c = cands.find((q) => q.red >= 6) || cands.find((q) => q.ya / H < 0.2);
+    if (!c) return null;
+    const px = 0.012, py = 0.006, r4 = (n) => Math.round(n * 10000) / 10000;
+    const bx = Math.max(0, c.xa / W - px), by = Math.max(0, c.ya / H - py);
+    return { x: r4(bx), y: r4(by), w: r4(Math.min(1 - bx, (c.xb - c.xa + 1) / W + 2 * px)), h: r4(Math.min(1 - by, (c.yb - c.ya + 1) / H + 2 * py)) };
+  } catch {}
+  return null;
+}
 const layoutAllOv = () => document.querySelectorAll('.flow-ov').forEach(layoutOv);
 document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG' && e.target.parentElement) e.target.parentElement.querySelectorAll('.flow-ov').forEach(layoutOv); }, true);
 addEventListener('resize', layoutAllOv);
@@ -1294,6 +1339,13 @@ function flowEditor({ heading, s, key, files, box: box0, value, base, baseLabel,
   // 악보 위를 끌어서 '송폼 자리' 네모 그리기
   if (pickArea) {
     const img = pickArea.querySelector('img');
+    const autoFind = () => {
+      if (box || !img.naturalWidth) return draw();
+      const b = detectFlowBox(img);
+      if (b) { box = b; const h = $('.fe-boxhelp'); if (h) h.innerHTML = '🟢 악보에 적힌 송폼 자리를 <b>자동으로 찾았어요</b>. 맞지 않으면 📍를 눌러 다시 그려 주세요.'; }
+      draw();
+    };
+    if (img.complete && img.naturalWidth) autoFind(); else img.addEventListener('load', autoFind, { once: true });
     img.addEventListener('load', () => draw());
     let st = null;
     const frac = (e) => { const r = img.getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }; };
