@@ -500,3 +500,13 @@ span.sf { display: inline-flex; }
 #app .scores .sheet-img img { -webkit-user-drag: none; }
 body.panning, body.panning * { cursor: grabbing !important; user-select: none !important; }
 .fe-page { cursor: grab; }
+
+/* 첫 화면: 악보 올리기 · 송폼 고치기 */
+.score-box { margin-bottom: 18px; }
+.score-box #sb-q { width: 100%; }
+.sb-list { display: grid; gap: 6px; margin-top: 8px; max-height: 340px; overflow-y: auto; }
+.sb-song { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; text-align: left; padding: 9px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--card, transparent); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.sb-song:hover { border-color: #f5a623; background: rgba(245, 166, 35, .12); }
+.sb-flow { margin-left: auto; font-size: 13px; font-weight: 700; }
+.sb-none { margin-left: auto; font-size: 12px; color: var(--muted); font-weight: 400; }

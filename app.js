@@ -895,10 +895,22 @@ async function saveNewSong(btn) {
     const song = { id, title, versions: [{ key, files: refs }], time: null, tempo: null, flow, memo: '', tags: ['새 곡'], youtube: yt, _new: true };
     const ns = readNewSongs(); ns[id] = song; writeJSON(NEWSONG_KEY, ns);
     songs.push(song); songMap[id] = song;
+    // 바로 비공개 보관함으로 보내 1~2분 뒤 팀 사이트 악보함에 올라가게
+    if (blobs.length && access && access.inbox) {
+      const who = (entry && entry.name) || (entry && entry.role === 'master' ? '마스터' : access.name || '');
+      const files = await Promise.all(blobs.map(blobToDataURL));
+      const sent = await uploadInbox({ type: 'worship-conti-submission', v: 1, createdAt: new Date().toISOString(),
+        from: { name: who, login: access.login || '' }, newSongs: [{ tempId: id, title, key, youtube: yt, flow, files }], message: `악보 올림: ${title}` });
+      toast(sent ? '✅ 악보를 올렸어요. 1~2분 뒤 팀 사이트 악보함에 들어가요' : '악보를 보내지 못했어요. 이 기기 악보함에는 들어 있어요');
+    }
   }
   closeModal(); render();
-  toast(MODE === 'team' ? '새 곡을 추가했어요. 콘티에 넣고 저장하기를 눌러 주세요' : '악보함에 추가했어요 (팀 사이트 반영은 관리에서)');
-  if (id) openSong(id);
+  if (MODE !== 'team') toast('악보함에 추가했어요 (팀 사이트 반영은 관리에서)');
+  else if (!blobs.length) toast('새 곡을 추가했어요. 콘티에 넣고 저장하기를 눌러 주세요');
+  const ns2 = id && songMap[id];
+  // 악보를 올렸으면 바로 송폼 고치기 창 (송폼·구간 표시·지우개)
+  if (ns2 && blobs.length) openBaseFlowEditor(id, (ns2.versions.find((v) => v.files.length) || ns2.versions[0]).key);
+  else if (id) openSong(id);
 }
 
 /* ---------- 여러 악보 한꺼번에 올리기 ----------
@@ -1268,13 +1280,38 @@ function writeBox() {
       <p class="memo">순서: 작성 시작 → 악보함에서 곡마다 <b>＋ 콘티에 추가</b> → <b>다음 곡 추가하기</b> 반복 → <b>💾 저장하기</b>로 완성</p>
     </section>`;
 }
+// 첫 화면 '악보 올리기 · 송폼 고치기' 칸 (마스터·인도자만)
+function scoreBox() {
+  const today = todayStr();
+  const soon = new Set(setlists.filter((x) => x.date >= today).flatMap((x) => x.songs.map((it) => it.songId)));
+  const list = songs.filter((s) => s.versions.some((v) => v.files.length))
+    .sort((a, b) => (soon.has(b.id) - soon.has(a.id)) || a.title.localeCompare(b.title, 'ko'));
+  setTimeout(() => {
+    const q = $('#sb-q'), out = $('#sb-list');
+    if (!q || !out) return;
+    const draw = () => {
+      const w = tnorm(q.value);
+      const hit = list.filter((s) => !w || tnorm(s.title).includes(w)).slice(0, w ? 30 : 12);
+      out.innerHTML = hit.map((s) => s.versions.filter((v) => v.files.length).map((v) =>
+        `<button class="sb-song" data-act="base-flow" data-id="${s.id}" data-key="${esc(v.key || '')}">${soon.has(s.id) ? '<span class="badge new">다가오는 예배</span> ' : ''}${s._new ? '<span class="badge new">새 곡</span> ' : ''}${esc(s.title)} ${keyBadge(v.key)}${s.flow ? `<span class="sb-flow sf">${flowHTML(s.flow)}</span>` : '<span class="sb-none">송폼 없음</span>'}</button>`).join('')).join('')
+        || '<p class="sub" style="margin:6px 0">찾는 곡이 없어요. 위의 ＋ 악보 올리기로 올려 주세요.</p>';
+    };
+    q.addEventListener('input', draw); draw();
+  });
+  return `<div class="card score-box">
+    <div class="row" style="gap:8px;flex-wrap:wrap"><h2 style="margin:0">🎼 악보 올리기 · 송폼 고치기</h2><span class="spacer"></span>
+      <button class="btn" data-act="bulk">📚 여러 악보 한꺼번에</button><button class="btn primary" data-act="new-song">＋ 악보 올리기</button></div>
+    <p class="sub" style="margin:6px 0 10px">악보를 올리면 바로 <b>송폼 고치기 창</b>이 열려요. 이미 있는 곡은 아래에서 골라 송폼·구간 표시를 고쳐요.</p>
+    <input id="sb-q" type="search" placeholder="🔍 송폼 고칠 곡 제목 검색" autocomplete="off">
+    <div id="sb-list" class="sb-list"></div></div>`;
+}
 function renderHome() {
   const today = todayStr();
   const upcoming = setlists.filter((x) => x.date >= today).sort((a, b) => a.date.localeCompare(b.date));
   const past = setlists.filter((x) => x.date < today).slice(0, 4);
   const sub = MODE === 'team' && entry && entry.sid ? svcTitle((serviceList.find((x) => x.id === entry.sid) || {}).name) : '수요 · 금요 · 주일 오전 · 주일 오후';
   setTimeout(() => bindSvcSelect('wb-svc', 'wb-date'));
-  return `${isLeader() ? writeBox() : ''}${draftBar()}
+  return `${canEdit() ? scoreBox() : ''}${isLeader() ? writeBox() : ''}${draftBar()}
     <div class="row"><div><h1>콘티</h1><p class="sub">${esc(sub)}</p></div>
       <span class="spacer"></span>${canEdit() && !isLeader() ? '<button class="btn primary" data-act="new-setlist">＋ 새 콘티</button>' : ''}</div>
     <h2>다가오는 예배</h2>
@@ -1796,7 +1833,7 @@ function openFlowEditor(i) {
 async function sendSongEdit(s, edit, label) {
   const who = (entry && entry.name) || (entry && entry.role === 'master' ? '마스터' : (access && access.name) || '마스터');
   const sub = { type: 'worship-conti-submission', v: 1, createdAt: new Date().toISOString(),
-    from: { name: who, login: (access && access.login) || '' }, songEdits: [edit], message: `${s.title} ${label} 고침` };
+    from: { name: who, login: (access && access.login) || '' }, songEdits: [{ ...edit, title: s.title }], message: `${s.title} ${label} 고침` };
   if (MODE !== 'team') {
     const r = await fetch('/api/import', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ submission: sub, deploy: false }) }).catch(() => null);
