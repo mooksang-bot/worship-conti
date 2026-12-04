@@ -1,7 +1,7 @@
 {
-  "name": "찬양팀 콘티",
-  "short_name": "콘티",
-  "description": "찬양팀 콘티 · 악보 · 유튜브",
+  "name": "악보랑 나랑",
+  "short_name": "악보랑 나랑",
+  "description": "악보랑 나랑 · 찬양팀 콘티 · 악보 · 송폼",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

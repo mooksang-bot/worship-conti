@@ -1,4 +1,4 @@
-// 찬양팀 콘티 웹
+// 악보랑 나랑 (찬양팀 콘티·악보·송폼 웹)
 // 모드
 //  - local (인도자, 내 컴퓨터): tools/serve.py 로 실행. 편집 가능, 저장하면 data/setlists.json 에 바로 기록
 //  - team  (팀원 공유 사이트): tools/build_site.py 가 만든 암호화 사이트. 비밀번호로 열고 보기 전용
@@ -239,7 +239,7 @@ function entranceScreen(meta, notice) {
     const cover = () => {
       $('#app').innerHTML = `<div class="cover">
         <div class="cover-logo">♪</div>
-        <h1>찬양팀 콘티</h1>
+        <h1>악보랑 나랑</h1>
         <p class="sub">${esc(notice || '입장할 곳을 골라 주세요')}</p>
         <div class="entries">
           ${ents.map((e) => `<button class="entry" data-enter="${esc(e.id)}"><b>${esc(svcTitle(e.name))}</b><span>입장</span></button>`).join('')}
@@ -2224,7 +2224,7 @@ document.addEventListener('click', async (e) => {
       if (!r.ok) return toast(r.text);
       const name = sid === 'master' ? '마스터' : (adminSvc.find((x) => x.id === sid) || {}).name || '';
       const text = sid === 'master' ? r.text
-        : `🎵 ${name} 찬양팀 콘티\n이번 주 콘티 · 악보 · 유튜브를 한곳에서 볼 수 있어요.\n아래 링크를 누르면 바로 열려요 (비밀번호 필요 없음)\n${r.text}\n\n📱 홈 화면에 추가하면 앱처럼 쓸 수 있어요\n⚠ ${name} 팀원 외에는 공유하지 말아 주세요`;
+        : `🎵 악보랑 나랑 · ${name} 찬양팀\n이번 주 콘티 · 악보 · 유튜브를 한곳에서 볼 수 있어요.\n아래 링크를 누르면 바로 열려요 (비밀번호 필요 없음)\n${r.text}\n\n📱 홈 화면에 추가하면 앱처럼 쓸 수 있어요\n⚠ ${name} 팀원 외에는 공유하지 말아 주세요`;
       try { await navigator.clipboard.writeText(text); toast(`${name} 초대 링크를 복사했어요`); }
       catch { openModal(`<h1>${esc(name)} 초대 링크</h1><textarea style="width:100%;height:220px">${esc(text)}</textarea>`); }
       break;
