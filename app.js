@@ -398,7 +398,7 @@ const bandHTML = (flow, tag, attrs) => (flow || attrs
 // 악보 속 '송폼 자리'(flowBox: 그림 크기에 대한 비율 x,y,w,h)를 정해 둔 곡은 그 자리를 흰 바탕으로 덮고 입력한 송폼을 씀
 const boxOf = (v) => (v && v.flowBox) || null;
 const ovHTML = (flow, box, attrs) => (box && flow
-  ? `<div class="flow-ov sf${attrs ? ' editable' : ''}" data-box="${[box.x, box.y, box.w, box.h].join(',')}"${box.s ? ` data-s="${box.s}"` : ''} ${attrs || ''}>${flowHTML(flow)}</div>` : '');
+  ? `<div class="flow-ov sf${box.t ? ' clear' : ''}${attrs ? ' editable' : ''}" data-box="${[box.x, box.y, box.w, box.h].join(',')}"${box.s ? ` data-s="${box.s}"` : ''} ${attrs || ''}>${flowHTML(flow)}</div>` : '');
 // 악보 위 큰 빨간 구간 표시 (A·B·C·1.·2. …): marks = [{t, x, y(가운데, 그림 비율), s(글씨 크기, 그림 너비 비율), p(쪽)}]
 const marksOf = (v) => (v && Array.isArray(v.marks) ? v.marks : []);
 const markHTML = (m, i) => `<div class="score-mark" data-m="${m.x},${m.y},${m.s}"${i != null ? ` data-mi="${i}"` : ''}>${esc(m.t)}</div>`;
@@ -1393,6 +1393,7 @@ function flowEditor({ heading, s, key, files, box: box0, art: art0, value, base,
       if (box) {
         ov.dataset.box = [box.x, box.y, box.w, box.h].join(',');
         if (box.s && box.s !== 1) ov.dataset.s = box.s; else delete ov.dataset.s;
+        ov.classList.toggle('clear', !!box.t);
         ov.style.flexWrap = ''; ov.style.width = ''; ov.style.height = '';
         if (editing !== ov) ov.innerHTML = flowHTML(inp.value) || '<span class="fadd">여기를 눌러 송폼 입력</span>';
         layoutOv(ov);
@@ -1411,7 +1412,7 @@ function flowEditor({ heading, s, key, files, box: box0, art: art0, value, base,
     const pr = pg.getBoundingClientRect(), er = el.getBoundingClientRect(), tw = t.offsetWidth, th = t.offsetHeight;
     let left, top;
     if (above) {
-      left = er.left - pr.left + er.width / 2 - tw / 2; top = er.top - pr.top - th - 6;
+      left = 6; top = er.top - pr.top - th - 6;
       if (top < 0) top = er.bottom - pr.top + 6;
     } else {
       left = er.right - pr.left + 6; top = er.top - pr.top + er.height / 2 - th / 2;
@@ -1431,7 +1432,7 @@ function flowEditor({ heading, s, key, files, box: box0, art: art0, value, base,
       if (el) toolAt(el.parentElement, el, '<button data-fe="cdel">↩︎ 되살리기</button>');
     }
     if (ov && box && !ov.hidden && editing !== ov && pickArea && !pickArea.classList.contains('picking')) {
-      toolAt(pickArea, ov, `<span class="fe-grip" title="끌어서 송폼 옮기기">✥ 옮기기</span><button data-fe="fs-" title="송폼 글씨 작게">−</button><b>${Math.round((box.s || 1) * 100)}%</b><button data-fe="fs+" title="송폼 글씨 크게">＋</button>`, true);
+      toolAt(pickArea, ov, `<span class="fe-grip" title="끌어서 송폼 옮기기">✥ 옮기기</span><button data-fe="fs-" title="송폼 글씨 작게">−</button><b>${Math.round((box.s || 1) * 100)}%</b><button data-fe="fs+" title="송폼 글씨 크게">＋</button><button data-fe="clear" class="fe-clr${box.t ? ' on' : ''}" title="송폼 바탕을 흰색/투명으로 바꾸기">${box.t ? '▢ 투명' : '■ 흰 바탕'}</button>`, true);
       const pr = pickArea.getBoundingClientRect(), er = ov.getBoundingClientRect(), rs = document.createElement('div');
       rs.className = 'fe-rs'; rs.title = '끌어서 송폼 자리 크기 바꾸기';
       rs.style.left = `${er.right - pr.left - 9}px`; rs.style.top = `${er.bottom - pr.top - 9}px`;
@@ -1597,6 +1598,7 @@ function flowEditor({ heading, s, key, files, box: box0, art: art0, value, base,
     const a = b.dataset.fe;
     if (a === 'save') return onSave(inp.value.trim().replace(/\s*~\s*/g, '~').replace(/^~+|~+$/g, ''), b, box, JSON.stringify(box) !== JSON.stringify(box0 || null),
       { marks, covers }, JSON.stringify({ m: marks, c: covers }) !== JSON.stringify({ m: (art0 && art0.marks) || [], c: (art0 && art0.covers) || [] }));
+    if (a === 'clear') { if (!box) return; if (box.t) delete box.t; else box.t = 1; return draw(); }
     if (a === 'fs-' || a === 'fs+') {
       if (!box) return;
       const n = Math.round(Math.min(3, Math.max(0.3, ((box.s || 1) * (a === 'fs+' ? 1.15 : 1 / 1.15)))) * 1000) / 1000;
