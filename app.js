@@ -1379,7 +1379,7 @@ function flowEditor({ heading, s, key, files, box: box0, art: art0, value, base,
     <div class="row" style="margin-top:16px">${resetLabel && base && value !== base ? `<button class="btn" data-fe="reset">${resetLabel}</button>` : ''}<span class="spacer"></span>
       <button class="btn" data-close>취소</button><button class="btn primary" data-fe="save">저장</button></div></div>
     <div class="fe-right">${(files || []).length
-      ? files.map((f, k) => `<div class="sheet-wrap">${k === 0 ? '<div class="score-band sf fe-band"></div>' : ''}<div class="sheet-img fe-page${k === 0 ? ' fe-pick' : ''}" data-pg="${k}"><img draggable="false" data-src="${esc(f)}" alt="${esc(s.title)} 악보">${k === 0 ? '<div class="flow-ov sf fe-ov" hidden></div>' : ''}</div></div>`).join('')
+      ? `<div class="fe-zoombar">🔍 휠로 확대·축소 <button class="btn small" data-fe="z-">−</button><b class="fe-zv">100%</b><button class="btn small" data-fe="z+">＋</button><button class="btn small" data-fe="z1">원래 크기</button></div>` + files.map((f, k) => `<div class="sheet-wrap">${k === 0 ? '<div class="score-band sf fe-band"></div>' : ''}<div class="sheet-img fe-page${k === 0 ? ' fe-pick' : ''}" data-pg="${k}"><img draggable="false" data-src="${esc(f)}" alt="${esc(s.title)} 악보">${k === 0 ? '<div class="flow-ov sf fe-ov" hidden></div>' : ''}</div></div>`).join('')
       : `<div class="noscore">아직 악보 파일이 없어요</div>`}</div></div>`, 'fe-wide');
   const inp = $('#fe-inp'), out = $('.fe-out'), band = $('.fe-band');
   const draw = () => {
@@ -1432,7 +1432,7 @@ function flowEditor({ heading, s, key, files, box: box0, art: art0, value, base,
       if (el) toolAt(el.parentElement, el, '<button data-fe="cdel">↩︎ 되살리기</button>');
     }
     if (ov && box && !ov.hidden && editing !== ov && pickArea && !pickArea.classList.contains('picking')) {
-      toolAt(pickArea, ov, `<span class="fe-grip" title="끌어서 송폼 옮기기">✥ 옮기기</span><button data-fe="fs-" title="송폼 글씨 작게">−</button><b>${Math.round((box.s || 1) * 100)}%</b><button data-fe="fs+" title="송폼 글씨 크게">＋</button><button data-fe="clear" class="fe-clr${box.t ? ' on' : ''}" title="송폼 바탕을 흰색/투명으로 바꾸기">${box.t ? '▢ 투명' : '■ 흰 바탕'}</button>`, true);
+      toolAt(pickArea, ov, `<span class="fe-grip" title="끌어서 송폼 옮기기">✥ 옮기기</span><button data-fe="fs-" title="송폼 글씨 작게">−</button><b>${Math.round((box.s || 1) * 100)}%</b><button data-fe="fs+" title="송폼 글씨 크게">＋</button><button data-fe="bgclr" class="fe-clr${box.t ? ' on' : ''}" title="송폼 바탕을 흰색/투명으로 바꾸기">${box.t ? '▢ 투명' : '■ 흰 바탕'}</button>`, true);
       const pr = pickArea.getBoundingClientRect(), er = ov.getBoundingClientRect(), rs = document.createElement('div');
       rs.className = 'fe-rs'; rs.title = '끌어서 송폼 자리 크기 바꾸기';
       rs.style.left = `${er.right - pr.left - 9}px`; rs.style.top = `${er.bottom - pr.top - 9}px`;
@@ -1470,6 +1470,26 @@ function flowEditor({ heading, s, key, files, box: box0, art: art0, value, base,
     return { x: r4(clamp((e.clientX - L) / r.rw, 0, 1)), y: r4(clamp((e.clientY - T) / r.rh, 0, 1)) };
   };
   let drag = null, placedAt = 0;
+  // 악보 확대·축소: 마우스 휠(마우스가 있는 자리를 기준으로), 확대하면 빈 곳을 끌어서 악보 움직이기
+  const right = $('.fe-right');
+  let zoom = 1;
+  const setZoom = (nz, cx, cy) => {
+    nz = Math.round(clamp(nz, 0.5, 4) * 100) / 100;
+    if (!right || nz === zoom) return;
+    const rr = right.getBoundingClientRect();
+    if (cx == null) { cx = rr.left + rr.width / 2; cy = rr.top + rr.height / 2; }
+    const px = cx - rr.left, py = cy - rr.top;
+    const fx = (right.scrollLeft + px) / right.scrollWidth, fy = (right.scrollTop + py) / right.scrollHeight;
+    zoom = nz; right.style.setProperty('--fez', nz);
+    right.scrollLeft = fx * right.scrollWidth - px; right.scrollTop = fy * right.scrollHeight - py;
+    const zv = $('.fe-zv'); if (zv) zv.textContent = `${Math.round(nz * 100)}%`;
+    draw(); drawMarks();
+  };
+  if (right && right.querySelector('.fe-page')) right.addEventListener('wheel', (e) => {
+    if (e.target.closest('.fe-zoombar')) return;
+    e.preventDefault();
+    setZoom(zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX, e.clientY);
+  }, { passive: false });
   document.querySelectorAll('.fe-page').forEach((pg) => {
     const img = pg.querySelector('img');
     img.addEventListener('load', drawMarks);
@@ -1497,9 +1517,14 @@ function flowEditor({ heading, s, key, files, box: box0, art: art0, value, base,
         return drawMarks();
       }
       if (sel.k) { sel = { k: '' }; drawMarks(); }
+      if (right && (right.scrollWidth > right.clientWidth + 2 || zoom > 1)) { // 빈 곳을 끌어서 악보 움직이기
+        e.preventDefault(); drag = { pg, k: 'pan', sx: e.clientX, sy: e.clientY, sl: right.scrollLeft, st: right.scrollTop }; cap();
+        pg.classList.add('panning');
+      }
     });
     pg.addEventListener('pointermove', (e) => {
       if (!drag || drag.pg !== pg) return;
+      if (drag.k === 'pan') { right.scrollLeft = drag.sl - (e.clientX - drag.sx); right.scrollTop = drag.st - (e.clientY - drag.sy); return; }
       const f = pageFrac(pg, e), dx = f.x - drag.f0.x, dy = f.y - drag.f0.y;
       if (drag.soft && !drag.moved) {
         if (Math.hypot(dx, dy) < 0.012) return;
@@ -1525,6 +1550,7 @@ function flowEditor({ heading, s, key, files, box: box0, art: art0, value, base,
     const end = () => {
       if (!drag) return;
       const d = drag; drag = null;
+      if (d.k === 'pan') return pg.classList.remove('panning');
       if (d.k === 'erase') {
         if (d.c && d.c.w > 0.008 && d.c.h > 0.004) { covers.push(d.c); sel = { k: 'c', i: covers.length - 1 }; }
         else if (d.on >= 0) sel = { k: 'c', i: d.on };
@@ -1598,7 +1624,9 @@ function flowEditor({ heading, s, key, files, box: box0, art: art0, value, base,
     const a = b.dataset.fe;
     if (a === 'save') return onSave(inp.value.trim().replace(/\s*~\s*/g, '~').replace(/^~+|~+$/g, ''), b, box, JSON.stringify(box) !== JSON.stringify(box0 || null),
       { marks, covers }, JSON.stringify({ m: marks, c: covers }) !== JSON.stringify({ m: (art0 && art0.marks) || [], c: (art0 && art0.covers) || [] }));
-    if (a === 'clear') { if (!box) return; if (box.t) delete box.t; else box.t = 1; return draw(); }
+    if (a === 'z-' || a === 'z+') return setZoom(zoom * (a === 'z+' ? 1.25 : 0.8));
+    if (a === 'z1') return setZoom(1);
+    if (a === 'bgclr') { if (!box) return; if (box.t) delete box.t; else box.t = 1; return draw(); }
     if (a === 'fs-' || a === 'fs+') {
       if (!box) return;
       const n = Math.round(Math.min(3, Math.max(0.3, ((box.s || 1) * (a === 'fs+' ? 1.15 : 1 / 1.15)))) * 1000) / 1000;

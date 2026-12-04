@@ -464,3 +464,14 @@ span.sf { display: inline-flex; }
 .fe-tools .fe-clr.on { background: #ffe08a; }
 .fe-right { user-select: none; -webkit-user-select: none; }
 .fe-right .ov-inp { user-select: text; -webkit-user-select: text; }
+
+/* 송폼 고치기 창: 악보 확대·축소 */
+@media (min-width: 761px) {
+  .fe-right { overflow: auto; }
+  .fe-right .sheet-wrap { width: calc(var(--fez, 1) * 100%); }
+}
+.fe-zoombar { position: sticky; top: 0; left: 0; z-index: 6; display: flex; align-items: center; gap: 6px; justify-self: start;
+  padding: 4px 8px; background: rgba(29, 27, 22, .88); color: #fff; border-radius: 10px; font-size: 13px; }
+.fe-zoombar .btn { min-width: 34px; }
+.fe-zoombar b { min-width: 44px; text-align: center; }
+.fe-page.panning { cursor: grabbing; }
