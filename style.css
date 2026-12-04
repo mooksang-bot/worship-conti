@@ -484,3 +484,13 @@ span.sf { display: inline-flex; }
 .fe-brush { position: fixed; z-index: 9999; pointer-events: none; transform: translate(-50%, -50%); border-radius: 50%;
   border: 2px solid #2f7ad8; background: rgba(255, 255, 255, .35); box-shadow: 0 0 0 1px #fff; }
 .fe-brush[hidden] { display: none; }
+
+/* 콘티·악보함: 휠로 악보 크기 바꾸기 */
+#app .scores { overflow-x: auto; }
+#app .scores .sheet-wrap { width: calc(var(--sz, 1) * 100%); margin: 0 auto; }
+#szbar { position: fixed; right: 16px; bottom: 16px; z-index: 50; display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+  background: rgba(29, 27, 22, .92); color: #fff; border-radius: 12px; font-size: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+#szbar b { min-width: 44px; text-align: center; }
+#szbar button { min-width: 36px; height: 32px; border: 0; border-radius: 8px; background: #fff; color: #1d1b16; font-weight: 800; font-size: 15px; cursor: pointer; padding: 0 8px; }
+#szbar button:hover { background: #ffe08a; }
+#szbar[hidden] { display: none; }

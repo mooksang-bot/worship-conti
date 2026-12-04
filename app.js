@@ -522,6 +522,40 @@ function detectFlowBox(img) {
 const layoutAllOv = () => document.querySelectorAll('.flow-ov, .score-mark, .score-cover, .score-paint').forEach(layoutOv);
 document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG' && e.target.parentElement) e.target.parentElement.querySelectorAll('.flow-ov, .score-mark, .score-cover, .score-paint').forEach(layoutOv); }, true);
 addEventListener('resize', layoutAllOv);
+// 콘티·악보함 화면: 악보 위에서 마우스 휠을 굴리면 악보 크기가 바뀜 (마우스 자리 기준, 크기는 기억)
+let scoreZoom = Math.min(3, Math.max(0.4, +localStorage.getItem('scoreZoom') || 1));
+function applyScoreZoom() {
+  document.documentElement.style.setProperty('--sz', scoreZoom);
+  localStorage.setItem('scoreZoom', scoreZoom);
+  let bar = document.getElementById('szbar');
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'szbar';
+    bar.innerHTML = '🔍 악보 <b></b><button type="button" data-z="-">−</button><button type="button" data-z="+">＋</button><button type="button" data-z="1">원래 크기</button>';
+    bar.addEventListener('click', (e) => {
+      const z = e.target.closest('[data-z]'); if (!z) return;
+      scoreZoom = z.dataset.z === '1' ? 1 : Math.round(Math.min(3, Math.max(0.4, scoreZoom * (z.dataset.z === '+' ? 1.2 : 1 / 1.2))) * 100) / 100;
+      applyScoreZoom(); layoutAllOv();
+    });
+    document.body.appendChild(bar);
+  }
+  bar.querySelector('b').textContent = `${Math.round(scoreZoom * 100)}%`;
+  bar.hidden = scoreZoom === 1 || !document.querySelector('#app .scores');
+}
+applyScoreZoom(); setTimeout(applyScoreZoom, 1500);
+addEventListener('hashchange', () => setTimeout(applyScoreZoom, 50));
+document.addEventListener('wheel', (e) => {
+  const si = e.target.closest('#app .scores .sheet-img');
+  if (!si) return;
+  e.preventDefault();
+  const nz = Math.round(Math.min(3, Math.max(0.4, scoreZoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)))) * 100) / 100;
+  if (nz === scoreZoom) return;
+  const sc = si.closest('.scores'), r = si.getBoundingClientRect();
+  const fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+  scoreZoom = nz; applyScoreZoom(); layoutAllOv();
+  const r2 = si.getBoundingClientRect(); // 마우스 밑의 악보 자리가 그대로 있도록 화면 맞춤
+  window.scrollBy(0, r2.top + fy * r2.height - e.clientY);
+  sc.scrollLeft += r2.left + fx * r2.width - e.clientX;
+}, { passive: false });
 function flowHTML(flow) {
   const parts = String(flow || '').split('~').map((p) => p.trim()).filter(Boolean);
   return parts.map((p, i) => `<span class="fseg ${flowCls(p)}">${esc(p)}${i < parts.length - 1 ? '<i class="fsep">~</i>' : ''}</span>`).join('');
