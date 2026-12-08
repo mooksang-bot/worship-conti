@@ -1,0 +1,30 @@
+/* 노션 느낌 테마 (awesome-design-md / notion DESIGN.md 참고)
+   밝은 화면만 노션식 흰 바탕으로 바꾸고, 강조색은 악보랑 나랑 초록을 그대로 씀.
+   어두운 화면은 style.css의 색을 그대로 씀. */
+:root { --line-strong: #c8c4be; --accent-press: #244a40; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff; --surface: #ffffff; --surface-2: #f6f5f4;
+    --text: #37352f; --muted: #787671; --line: #e5e3df; --shadow: none;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #ffffff; --surface: #ffffff; --surface-2: #f6f5f4;
+  --text: #37352f; --muted: #787671; --line: #e5e3df; --shadow: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --line-strong: #4a4742; --accent-press: #a3d1c1; }
+}
+:root[data-theme="dark"] { --line-strong: #4a4742; --accent-press: #a3d1c1; }
+
+body { letter-spacing: -0.01em; }
+h1 { font-size: 28px; font-weight: 600; letter-spacing: -0.5px; }
+h2 { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; }
+.topbar { border-bottom: 1px solid var(--line); }
+.brand { font-weight: 600; letter-spacing: -0.3px; }
+.tabs a { border-radius: 9999px; color: var(--muted); }
+.tabs a.on { background: var(--text); color: var(--bg); }
+.btn { border-radius: 8px; border: 1px solid var(--line-strong); font-weight: 500; }
+.btn.primary:hover { background: var(--accent-press); border-color: var(--accent-press); }
+.card { border: 1px solid var(--line); box-shadow: none; border-radius: 12px; }
+.search { border-radius: 8px; border-color: var(--line-strong); background: var(--surface-2); }
